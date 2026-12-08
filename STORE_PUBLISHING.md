@@ -1,53 +1,46 @@
 # PRG32 Cartridge Store publication
 
-This repository contains the assets and metadata required by the current `riscv-prg32/CartridgeStore` bundle API.
+This repository contains everything the `riscv-prg32/CartridgeStore` bundle API needs for version **2.0.0**.
 
 ## Store bundle layout
 
-The generated ZIP has only Store-facing files at its root:
-
 ```text
-manifest.json
-icon.png
-splash.png
-grendizer-vega-assault-86-esp32c6.prg32
-# optional: grendizer-vega-assault-86-qemu.prg32
+manifest.json                              prg32-metadata-1.0, version 2.0.0
+icon.png                                   128×128, generated
+splash.png                                 320×200, generated
+preview.mp4                                60 s QEMU recording (assets.preview)
+grendizer-vega-assault-86-esp32c6.prg32    portable package for ESP32-C6 (also runs on ESP32-P4)
+grendizer-vega-assault-86-qemu.prg32       portable package for the ESP32-C3 QEMU host
 ```
 
-`manifest.json` uses ABI `prg32-metadata-1.0`. Each architecture entry points to a genuine compatible cartridge. A portable cartridge may serve both hosts, but ESP32-C3 QEMU and physical ESP32-C6 require separate validation. See the current validation status in [the Store guide](docs/cartridge_store.md#version-120-artwork-and-package).
+The manifest's `assets` object names the icon, the splash and the preview. Its tags include `multiplayer` and `co-op`.
 
 ## Build and package
 
 ```sh
-PRG32_ROOT=/path/to/PRG32 ./build.sh
+./build.sh
+PRG32_ARCHITECTURE=qemu SKIP_GENERATE=1 ./build.sh
+python3 tools/capture_preview.py      # only when gameplay or audio changed; needs macOS and QEMU
 ./publish-store.sh
 ```
 
-To include a QEMU-validated cartridge:
+`publish-store.sh` includes the QEMU cartridge when `build/grendizer-vega-assault-86-qemu.prg32` exists, or when `QEMU_PRG32` points at one. `VERSION=...` overrides the manifest version. Pass `--preview ''` to `tools/make_store_bundle.py` to omit the video.
 
-```sh
-PRG32_ARCHITECTURE=qemu PRG32_ROOT=/path/to/PRG32 ./build.sh
-QEMU_PRG32=build/grendizer-vega-assault-86-qemu.prg32 ./publish-store.sh
-```
+The bundler:
+- validates each cartridge with PRG32's parser and runtime-contract checker;
+- rejects packages larger than 131072 bytes;
+- writes a repeatable ZIP and a SHA-256 sidecar.
 
-The packer rejects cartridges larger than 131072 bytes and writes a SHA-256 sidecar next to the Store ZIP.
-
-## Upload to a Cartridge Store instance
-
-Create a Bearer token from the Store, then:
+## Upload
 
 ```sh
 curl -X POST https://STORE/api/publish/bundle \
   -H "Authorization: Bearer prg32_..." \
-  -F bundle=@dist/grendizer-vega-assault-86-store-1.2.0.zip
+  -F bundle=@dist/grendizer-vega-assault-86-store-2.0.0.zip
 ```
 
-The upload enters the pending review queue. An editor must verify it before it appears in the public catalog.
+The upload enters the editor review queue.
 
-## Editorial/IP note
+## Editorial and IP note
 
-This package is an unofficial, non-commercial fan project. Code, generated pixel art, waveform samples, music patterns and SFX in this repository are original project material. The Grendizer names, characters, fictional setting and related third-party IP remain with their respective rights holders. The MIT license covers only original project material and does not grant rights in those third-party properties. A Store operator should confirm its own legal/content policy before public distribution.
-
-## Artwork
-
-Regenerate `store/icon.png` (128×128) and `store/splash.png` (320×200) with `python3 tools/generate_assets.py` before building the 1.2.0 bundle. Both are original promotional compositions from the current sprite generator. See [actual gamefield screenshots](docs/screenshots.md) for runtime views.
+This is an unofficial, non-commercial fan tribute. Code, pixel art, synthesized instruments, music and sound effects are original project material. Grendizer names, characters and setting remain with their rights holders; the MIT license covers only original project material. A Store operator should apply its own content policy before public distribution.

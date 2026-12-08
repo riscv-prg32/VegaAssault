@@ -14,16 +14,25 @@ checksum.
 Sprites must be regenerated explicitly after generator edits; builds check annotations and repack audio. Palette ordering is sorted to keep generated C deterministic. PNG encoding can vary with Pillow versions even when decoded image pixels match. Store ZIP entries now have fixed timestamps, permissions, ordering and compression mode, so identical inputs produce identical bytes within the same Python/zlib environment even when source modification times differ. Record dependency versions alongside release checksums.
 
 
-## Gameplay video
+## Version 2.0 generators
 
-Run `python3 tools/capture_video.py` with FFmpeg on PATH, or set `FFMPEG` to its executable path. The script also needs the same Pillow and PRG32 checkout used by `tools/capture_screen.py`. It compiles a temporary host harness with C99 warnings-as-errors and address/undefined-behavior sanitizers, executes actual cartridge update/draw code and reuses the upstream software renderer. The harness supplies START, aiming movement and weapon buttons; it does not edit game state or grant invulnerability. The clip stops before game over.
+Every derived file is produced by a script that `build.sh` runs before each build (unless `SKIP_GENERATE=1`):
 
-The 14.85-second clip shows title, stage introduction and combat at the host's 33 ms tick interval. Frames are cropped to the 320×200 game viewport and enlarged 3× with nearest-neighbor sampling to 960×600. Music events are captured on the same ticks and passed to the shared stereo preview mixer, including attack/sustain loop offsets. Sound effects are omitted. This is a native software capture with modeled stereo music, not a QEMU or physical-board recording. The final 0.6 seconds fade out.
+| Output | Generator |
+| --- | --- |
+| `src/sprites.[ch]`, `assets/sprite-sheet.png`, `store/icon.png`, `store/splash.png` | `tools/generate_assets.py` |
+| `src/soundtrack.[ch]`, `build/soundtrack.mod` | `tools/compose_music.py` |
+| `audio/*.raw`, `audio/audio.json` | `tools/generate_sfx.py` |
 
-The published demo is [available in the documentation](demo.md). To refresh it after capture and verification, copy `build/game-demo/vega-assault-demo.mp4` to `docs/media/vega-assault-demo.mp4`.
+The generators use only integer and seeded arithmetic, so repeated runs produce identical C and raw files. PNG bytes may differ across Pillow versions even when the pixels match.
 
-Generated output is `build/game-demo/vega-assault-demo.mp4` (H.264/AAC, fast-start MP4). The same directory retains raw frames, note/state logs, a stereo WAV, generated annotated C and JSON capture metadata. These generated artifacts are ignored by Git. The delivered capture was fully decoded successfully, its title/combat frames visually inspected, and decoded AAC verified to have distinct left/right channels without clipping. The original game source and cartridge bytes were not changed for the video.
+Record the following:
+- This repository's commit and the PRG32 commit (`79428bb` for the 2.0 measurements).
+- The ESP-IDF toolchain (`esp-14.2.0_20241119`).
+- The QEMU build.
+- The target.
+- The package SHA-256 and size.
 
-The current video is a 30-second campaign montage with explicit scene fixtures, protected combat and accelerated cinematic timing and scripted manual transformations. See `demo.md` for capture provenance; earlier input-only capture descriptions apply to the previous video.
+## Preview video
 
-The soundtrack comes from a separate `--soundtrack` invocation of the generated capture harness. It performs a single stage-one music run without any scene cuts, and writes `build/game-demo/continuous-music.log`. This log, rather than the montage's interrupted gameplay music events, is passed to the stereo renderer.
+`tools/capture_preview.py` records `assets/preview.mp4` from QEMU. Its provenance and every processing step are listed in [demo.md](demo.md). The 1.x `capture_video.py` montage and its `docs/media` video were removed in 2.0, because they depended on the old sequencer and scene fixtures.

@@ -2,9 +2,9 @@
   "abi": "prg32-metadata-1.0",
   "id": "org.riscv-prg32.grendizer-vega-assault-86",
   "title": "Vega Assault",
-  "version": "1.5.0",
-  "summary": "Manually transform between fast Spazer flight and powerful Robot combat across five missions, with detached NPC support.",
-  "description": "Launch from a hidden base and defend Earth. Fly Double Spazer in the sky, Marine Spazer underwater and Drill Spazer underground. Assemble Special Cosmo and launch to the Moon, where Grendizer switches between Robot and combined forms with DOWN+A / UP+A. Combined flight is faster, Robot weapons are stronger, and detached craft provide NPC support alongside the three lunar escorts. Destroy the Vega Moon base and watch the animated flight home. Original pixel art and stereo chiptune/SFX. Unofficial non-commercial educational fan work; no ripped artwork or recordings.",
+  "version": "2.0.0",
+  "summary": "A vertical shooter tribute to Grendizer: five missions, four Spazer forms, Skull Moon finale and online co-op wingmen.",
+  "description": "Duke Fleed launches Grendizer from the Space Science Lab to stop King Vega. Fight through five stages (Earth, sky, sea, underground tunnel and the Moon) against diving saucer formations and five bosses, ending at the Skull Moon base. Transform on the fly: UP+A docks with the Spazer for speed, DOWN+A drops to Robot form for stronger weapons. Screw Crusher, Double Harken and Space Thunder, E/P/S capsules, shields, extra lives and a saved high score. NET CO-OP links up to three more consoles through the PRG32 multiplayer service: Koji, Hikaru and Maria fly as wingmen in their Spazers. Attract mode with prologue and autopilot demo. Original pixel art and an original four-channel MOD soundtrack with stereo-panned, mono-safe effects. Unofficial, non-commercial educational fan work; no ripped artwork, recordings or transcribed music.",
   "authors": [
     "PRG32 Grendizer fan-game contributors"
   ],
@@ -16,11 +16,15 @@
     "risc-v",
     "prg32",
     "fan-game",
-    "stereo"
+    "stereo",
+    "multiplayer",
+    "co-op",
+    "mod-music"
   ],
   "assets": {
     "icon": "icon.png",
-    "splash": "splash.png"
+    "splash": "splash.png",
+    "preview": "preview.mp4"
   },
   "architectures": []
 }

@@ -1,38 +1,30 @@
-// EDUCATIONAL: Use host stdout to emit the rendered RGB image.
+// EDUCATIONAL: stdio writes the captured frame as a binary PPM image on standard output.
 #include <stdio.h>
-// EDUCATIONAL: Validate that the scripted inputs reach live gameplay.
+// EDUCATIONAL: assert documents that the capture really reached combat.
 #include <assert.h>
-// EDUCATIONAL: Execute the actual cartridge implementation and its generated sprites.
+// EDUCATIONAL: The real cartridge source is compiled on the host so captures show actual game logic.
 #include "../src/game.c"
-// EDUCATIONAL: Include rasterization functions and the font extracted from the configured PRG32 checkout.
+// EDUCATIONAL: The renderer header is generated from upstream PRG32 software rasterizer excerpts.
 #include "capture_renderer.h"
-// EDUCATIONAL: Hold the scripted portable input bits for the next simulation tick.
-static uint32_t capture_input;
-// EDUCATIONAL: Precondition: scripted input set; reads only; O(1); replaces the host input service.
-uint32_t prg32_input_read(void){return capture_input;}
-// EDUCATIONAL: Precondition: single-threaded capture; no shared display; O(1); replaces the host graphics lock.
+// EDUCATIONAL: Shared host mocks provide input, audio, saves and multiplayer without device drivers.
+#include "prg32_mock.h"
+// EDUCATIONAL: Locking is a no-op on the single-threaded host renderer.
 void prg32_gfx_lock(void){}
-// EDUCATIONAL: Precondition: single-threaded capture; no shared display; O(1); replaces the host graphics unlock.
+// EDUCATIONAL: Unlocking is likewise a no-op.
 void prg32_gfx_unlock(void){}
-// EDUCATIONAL: Precondition: valid channel parameters; intentionally silent capture; O(1); replaces portable note-on.
-void prg32_audio_note_on(uint8_t c,uint8_t i,uint8_t n,uint8_t v){(void)c;(void)i;(void)n;(void)v;}
-// EDUCATIONAL: Precondition: valid channel; intentionally silent capture; O(1); replaces portable note-off.
-void prg32_audio_note_off(uint8_t c){(void)c;}
-// EDUCATIONAL: Precondition: valid sample parameters; intentionally silent capture; O(1); replaces portable sample playback.
-int prg32_audio_play_sample_pan(uint16_t s,uint8_t v,uint16_t p,int8_t pan){(void)s;(void)v;(void)p;(void)pan;return 0;}
-// EDUCATIONAL: Precondition: upstream renderer available; changes game/framebuffer and writes stdout; O(ticks*entity capacity+pixels); uses actual game entry points.
+// EDUCATIONAL: Precondition none; plays from power-on into stage 1 combat and prints one 320x200 frame; O(frames*pixels).
 int main(void){
-// EDUCATIONAL: Reserve counters and initialize the cartridge exactly as the host would.
+// EDUCATIONAL: tick counts frames, x and y walk the framebuffer.
 int tick,x,y;grendizer_c_init();
-// EDUCATIONAL: Two separated START presses navigate attract and title; then hold A during combat without editing game state.
-for(tick=0;tick<292;tick++){capture_input=(tick==0||tick==2)?PRG32_BTN_START:(tick>=260?PRG32_BTN_A:0);grendizer_c_update();grendizer_c_draw();}
-// EDUCATIONAL: Require a live first-stage scene instead of accidentally saving a menu or terminal screen.
+// EDUCATIONAL: START opens the title, START again picks 1 PLAYER, then A fires once combat begins.
+for(tick=0;tick<420;tick++){mock_input=(tick==0||tick==2)?PRG32_BTN_START:(tick>=400&&(tick&1)?PRG32_BTN_A:0);grendizer_c_update();grendizer_c_draw();}
+// EDUCATIONAL: The capture must show stage 1 gameplay with the player alive.
 assert(state==ST_PLAY&&stage==1&&lives>0);
-// EDUCATIONAL: Write a portable RGB image header at the native 320x200 viewport resolution.
+// EDUCATIONAL: PPM header: binary RGB, 320 by 200 pixels, 8 bits per channel.
 printf("P6\n320 200\n255\n");
-// EDUCATIONAL: Crop only the host top/bottom bands and expand RGB565 channel values to RGB888.
+// EDUCATIONAL: Expand each RGB565 pixel below the status band into three 8-bit channels.
 for(y=0;y<200;y++)for(x=0;x<320;x++){uint16_t p=g_fb[(y+PRG32_VIEWPORT_Y)*320+x];putchar(((p>>11)&31)*255/31);putchar(((p>>5)&63)*255/63);putchar((p&31)*255/31);}
-// EDUCATIONAL: Report a write error to the capture driver.
+// EDUCATIONAL: Report a write error through the process exit status.
 return ferror(stdout)?1:0;
-// EDUCATIONAL: End the reproducible capture program.
+// EDUCATIONAL: End of the capture program.
 }

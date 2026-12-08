@@ -41,6 +41,9 @@ class StoreBundleTests(unittest.TestCase):
             manifest = json.loads(archive.read('manifest.json'))
             self.assertEqual(manifest['version'], template['version'])
             self.assertEqual([a['id'] for a in manifest['architectures']], ['esp32c6', 'qemu'])
+            self.assertEqual(manifest['assets']['preview'], 'preview.mp4')
+            self.assertEqual(archive.read('preview.mp4'), (ROOT / 'assets/preview.mp4').read_bytes())
+            self.assertIn('multiplayer', manifest['tags'])
             for architecture in manifest['architectures']:
                 self.assertEqual(archive.read(architecture['file']), self.cartridge.read_bytes())
         self.assertEqual(self.out.with_suffix('.zip.sha256').read_text().split()[0],
@@ -68,6 +71,13 @@ class StoreBundleTests(unittest.TestCase):
         result = self.run_bundle()
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.cartridge.read_bytes(), original)
+
+    def test_without_preview(self):
+        result = self.run_bundle('--preview', '')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with zipfile.ZipFile(self.out) as archive:
+            self.assertNotIn('preview.mp4', archive.namelist())
+            self.assertNotIn('preview', json.loads(archive.read('manifest.json'))['assets'])
 
     def test_reject_path_in_version(self):
         result = self.run_bundle('--version', '../bad')

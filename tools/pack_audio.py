@@ -39,7 +39,11 @@ def pack_audio(config, base_dir):
         raw = (base_dir / sample['file']).read_bytes()
         if not raw:
             raise ValueError(f'samples[{index}]: sample must not be empty')
-        flags = integer(sample.get('flags', 0), 0, 1, 'sample flags')
+        # Bit 0 loops; bit 2 asks for linear interpolation. Bit 1 (PCM16) is
+        # rejected because these sources are 8-bit.
+        flags = integer(sample.get('flags', 0), 0, 7, 'sample flags')
+        if flags & 2:
+            raise ValueError(f'samples[{index}]: PCM16 flag is not supported for 8-bit sources')
         if 'loop' in sample and type(sample['loop']) is not bool:
             raise ValueError('sample loop: expected boolean')
         if sample.get('loop', False):

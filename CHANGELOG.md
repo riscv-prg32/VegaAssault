@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.0.0 — 2026-12-08: MOD soundtrack, co-op, lore and recognizable mecha
+
+- Rewrite `src/game.c` around the current PRG32 ABI (1.17):
+  - MOD player music on a reserved four-voice music bus.
+  - AUD0 sound effects on the SFX bus with mono-safe pan.
+  - Saves.
+  - Network multiplayer.
+- Add an original eight-song, four-channel module (`tools/compose_music.py`) and nine synthesized sound effects (`tools/generate_sfx.py`), replacing the event-sequenced chiptune.
+- Gameplay:
+  - Formation entry, hold and dive patterns.
+  - Per-boss patterns with an enraged phase and a destruction sequence.
+  - E/P/S capsules, power levels, shield, extra life every 30,000 points.
+  - Particles, screen shake and hit flash.
+  - High score, best stage and clears saved in slot 0.
+- Fix transformation input: it now needs a fresh A press with UP or DOWN, so holding A no longer blocks vertical movement.
+- Attract mode:
+  - Logo, typewriter prologue, autopilot demo through all five stages and a boss, help page and scores page.
+  - Fix the demo start, which previously never left the attract state.
+- Lore:
+  - Mission briefings naming Duke Fleed, Koji, Hikaru and Maria.
+  - Named bosses, including Gandal's Borer and the Skull Moon base.
+- NET CO-OP lobby and wingmen over the PRG32 multiplayer service, with mirrored shots.
+- Redraw Grendizer, the Spazers and Special Cosmo as hand-authored mirrored pixel maps. Add the borer and Skull Moon bosses. Use five procedural parallax backgrounds. Store sprites in one offset-addressed atlas, avoiding absolute pointer tables.
+- Make the boss hit flash light grey, which maps to a neutral entry of PRG32's indexed palette; the previous near-white mapped to pink.
+- Build:
+  - `build.sh` regenerates all assets, checks `R_RISCV_32` relocations, declares `--multiplayer` and the required features, and finds the ESP-IDF toolchain.
+  - Package size is 98,360 bytes.
+- Tools:
+  - `tools/capture_preview.py` records the 60-second `assets/preview.mp4` from QEMU with the console's own audio.
+  - The host still renderer now mimics PRG32's indexed framebuffer.
+  - The Store bundle includes the preview.
+- Remove the old montage video, its capture tools and the QEMU scene fixture; they targeted the 1.x code.
+
 ## 1.5.0 — Manual transformation and continuous demo music
 
 - Add DOWN+A Robot / UP+A combined form in every combat stage.

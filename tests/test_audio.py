@@ -25,11 +25,24 @@ class AudioTests(unittest.TestCase):
     def test_invalid_instruments_and_samples(self):
         for section, field, value in [('samples', 'loop_end', 99999), ('samples', 'loop_start', 99999),
                                       ('samples', 'base_note', 128), ('samples', 'loop', 'false'),
-                                      ('instruments', 'sample_id', 8), ('instruments', 'default_pan', 64),
+                                      ('instruments', 'sample_id', 99), ('instruments', 'default_pan', 64),
                                       ('instruments', 'default_pan', -65), ('instruments', 'attack', -1)]:
             with self.subTest(field=field, value=value):
                 config = copy.deepcopy(self.config)
+                # The shipped block has samples only; add one valid instrument to corrupt.
+                config['instruments'] = [{'sample_id': 0}]
                 config[section][0][field] = value
+                with self.assertRaises(ValueError):
+                    audio.pack_audio(config, self.base)
+
+    def test_sfx_samples_are_interpolated_8bit(self):
+        self.assertEqual(len(self.config['samples']), 9)
+        for sample in self.config['samples']:
+            self.assertEqual(sample.get('flags'), 4)
+        for flags in (2, 6, 8):
+            with self.subTest(flags=flags):
+                config = copy.deepcopy(self.config)
+                config['samples'][0]['flags'] = flags
                 with self.assertRaises(ValueError):
                     audio.pack_audio(config, self.base)
 

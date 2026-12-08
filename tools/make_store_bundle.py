@@ -19,6 +19,8 @@ def main():
     parser.add_argument('--qemu')
     parser.add_argument('--version', help='defaults to the manifest template version')
     parser.add_argument('--out', help='defaults to dist/<game>-store-<version>.zip')
+    parser.add_argument('--preview', default=str(ROOT / 'assets/preview.mp4'),
+                        help='60 s QEMU preview video; pass an empty string to omit it')
     args = parser.parse_args()
     framework = Path(os.environ.get('PRG32_ROOT', ROOT.parent / 'PRG32')).resolve()
     sys.path.insert(0, str(framework))
@@ -51,10 +53,17 @@ def main():
         sources.append(path)
     if not files:
         parser.error('provide at least --esp32c6 or --qemu with a real .prg32 artifact')
+    media = [('icon.png', (ROOT / 'store/icon.png').read_bytes()),
+             ('splash.png', (ROOT / 'store/splash.png').read_bytes())]
+    if args.preview:
+        preview = Path(args.preview).read_bytes()
+        if b'ftyp' not in preview[:64]:
+            parser.error(f'{args.preview} is not an MP4 file')
+        media.append(('preview.mp4', preview))
+    else:
+        manifest['assets'].pop('preview', None)
     validate_metadata(manifest)
-    files = [('manifest.json', (json.dumps(manifest, indent=2, ensure_ascii=False)+'\n').encode()),
-             ('icon.png', (ROOT / 'store/icon.png').read_bytes()),
-             ('splash.png', (ROOT / 'store/splash.png').read_bytes())] + files
+    files = [('manifest.json', (json.dumps(manifest, indent=2, ensure_ascii=False)+'\n').encode())] + media + files
     out = (ROOT / (args.out or f'dist/grendizer-vega-assault-86-store-{version}.zip')).resolve()
     checksum = out.with_suffix(out.suffix + '.sha256')
     if out in sources or checksum in sources:

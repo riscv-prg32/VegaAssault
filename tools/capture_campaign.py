@@ -20,15 +20,18 @@ def main():
     source += '''
 #include <stdlib.h>
 int main(int argc,char **argv){
-int scene=argc>1?atoi(argv[1]):0;grendizer_c_init();new_game();
-if(scene<3){timer=scene*55;state=ST_LAUNCH;}
-else if(scene<8){stage=scene-2;start_stage_intro();begin_play();}
-else if(scene==8){stage=5;start_stage_intro();begin_boss();}
-else if(scene==9){stage=5;state=ST_WIN;timer=40;}
-else if(scene<14){stage=scene-8;start_stage_intro();begin_transform();timer=80;}
-else if(scene<16){stage=5;state=ST_COSMO;timer=scene==14?60:150;}
-else if(scene<18){stage=5;start_stage_intro();begin_play();update_play_input((scene==16?PRG32_BTN_DOWN:PRG32_BTN_UP)|PRG32_BTN_A);}
-else{stage=5;state=ST_ENDING;timer=scene==18?60:180;}
+int scene=argc>1?atoi(argv[1]):0;grendizer_c_init();
+if(scene==0){attract_page=PAGE_LOGO;timer=90;}
+else if(scene==1){attract_page=PAGE_STORY;timer=260;}
+else if(scene==2){state=ST_TITLE;timer=10;}
+else if(scene==3){mock_net_available=1;mock_peer_count=1;mock_peers[0].player_id=42;mock_peers[0].x=120;mock_peers[0].y=150;state=ST_LOBBY;net_join();net_update(0);}
+else if(scene==4){new_game();timer=90;}
+else if(scene<10){new_game();stage=scene-4;start_stage_intro();begin_play();for(int i=0;i<150;i++){mock_input=(i&1)?PRG32_BTN_A:0;grendizer_c_update();}}
+else if(scene<13){new_game();stage=scene-8;start_stage_intro();begin_transform();timer=80;}
+else if(scene==13){new_game();stage=5;state=ST_COSMO;timer=150;}
+else if(scene<19){new_game();stage=scene-13;start_stage_intro();begin_play();begin_boss();invuln=9999;for(int i=0;i<90;i++){mock_input=(i&1)?PRG32_BTN_A:0;grendizer_c_update();}}
+else if(scene==19){new_game();stage=5;state=ST_ENDING;timer=150;}
+else{new_game();stage=5;state=ST_WIN;timer=40;}
 grendizer_c_draw();printf("P6\\n320 200\\n255\\n");
 for(int y=0;y<200;y++)for(int x=0;x<320;x++){
 uint16_t p=g_fb[(y+PRG32_VIEWPORT_Y)*320+x];
@@ -44,15 +47,16 @@ return ferror(stdout)?1:0;
     cfile.write_text(source)
     executable = out / 'capture'
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c99', '-Wall', '-Wextra', '-Werror',
-                    '-fsanitize=address,undefined', '-I', str(out),
+                    '-fsanitize=address,undefined', '-I', str(out), '-I', str(ROOT / 'tests'),
                     '-I', str(FRAMEWORK / 'components/prg32/include'),
                     '-I', str(FRAMEWORK / 'components/prg32_audio/include'),
                     str(cfile), '-o', str(executable)], check=True)
-    names = ['Hangar opens', 'Takeoff', 'Climb', 'Earth defense', 'Double Spazer',
-             'Marine Spazer', 'Drill Spazer', 'Lunar Spazer and escorts', 'Vega Moon base boss', 'Victory',
-             'Double docking', 'Marine docking', 'Drill docking', 'Special Cosmo', 'Cosmo assembly', 'Cosmo Moon launch',
-             'Lunar robot and escorts', 'Lunar combined form', 'Moon base destruction', 'Flight home']
-    sheet = Image.new('RGB', (640, 2200), '#101827')
+    names = ['Attract logo', 'Prologue', 'Title menu', 'Co-op lobby', 'Hangar launch',
+             'Stage 1 Earth', 'Stage 2 sky (Double Spazer)', 'Stage 3 sea (Marine Spazer)',
+             'Stage 4 tunnel (Drill Spazer)', 'Stage 5 Moon (Lunar escorts)',
+             'Double docking', 'Marine docking', 'Drill docking', 'Special Cosmo',
+             'Stage 1 boss', 'Stage 2 boss', 'Stage 3 boss', 'Stage 4 borer', 'Skull Moon base', 'Flight home', 'Victory']
+    sheet = Image.new('RGB', (640, 2420), '#101827')
     draw = ImageDraw.Draw(sheet)
     for scene, name in enumerate(names):
         screen = Image.open(io.BytesIO(subprocess.check_output([str(executable), str(scene)])))

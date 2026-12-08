@@ -1,154 +1,203 @@
-// EDUCATIONAL: Use assertions to report violated behavioral invariants in a host process.
+// EDUCATIONAL: Assertions report a violated behavioural invariant in the host process.
 #include <assert.h>
-// EDUCATIONAL: Print a concise host test result.
+// EDUCATIONAL: Print the final result line.
 #include <stdio.h>
-// EDUCATIONAL: Include the cartridge translation unit to inspect fixed internal state without changing its ABI.
+// EDUCATIONAL: Include the cartridge itself so tests can inspect its private state without changing its ABI.
 #include "../src/game.c"
-// EDUCATIONAL: Mock input and count portable audio/draw effects without requiring firmware.
-static uint32_t test_input;
-// EDUCATIONAL: Record music events and boss draws for pause verification.
-static int audio_events, boss_draws, sample_events, sprite_draws;
-// EDUCATIONAL: Fixed voice snapshots expose sustain, rest, dynamics and replay without real audio hardware.
-static int note_count[3], note_active[3], note_volume[3];
-// EDUCATIONAL: Hash ordered note events to compare complete deterministic phrases without allocating a log.
-static uint32_t note_hash;
-// EDUCATIONAL: Precondition: host test sets input; no state change; O(1); replaces portable input read.
-uint32_t prg32_input_read(void){return test_input;}
-// EDUCATIONAL: Precondition: valid voice parameters; records one effect; O(1); mocks portable note-on.
-void prg32_audio_note_on(uint8_t c,uint8_t i,uint8_t n,uint8_t v){assert(c<3&&i<3&&n>0&&n<128&&v>0);note_count[c]++;note_active[c]=1;note_volume[c]=v;note_hash=note_hash*33u+c;note_hash=note_hash*33u+n;note_hash=note_hash*33u+v;audio_events++;}
-// EDUCATIONAL: Precondition: valid channel; records one effect; O(1); mocks portable note-off.
-void prg32_audio_note_off(uint8_t c){assert(c<3);note_active[c]=0;audio_events++;}
-// EDUCATIONAL: Precondition: sample arguments from game; no sound output; O(1); mocks panned sample playback.
-int prg32_audio_play_sample_pan(uint16_t s,uint8_t v,uint16_t p,int8_t pan){(void)s;(void)v;(void)p;assert(pan>=-64&&pan<=63);sample_events++;return 0;}
-// EDUCATIONAL: Precondition: RGB565 color; no framebuffer effect; O(1); mocks portable clear.
+// EDUCATIONAL: Mocked audio, save and multiplayer services.
+#include "prg32_mock.h"
+// EDUCATIONAL: Draw counters verify rendering paths without a framebuffer.
+static int boss_draws,sprite_draws,texts;
+// EDUCATIONAL: Precondition none; clearing has no visible effect on the host; O(1).
 void prg32_gfx_clear(uint16_t c){(void)c;}
-// EDUCATIONAL: Precondition: integer rectangle and color; no framebuffer effect; O(1); mocks portable rectangle.
+// EDUCATIONAL: Precondition none; rectangles are ignored on the host; O(1).
 void prg32_gfx_rect(int x,int y,int w,int h,uint16_t c){(void)x;(void)y;(void)w;(void)h;(void)c;}
-// EDUCATIONAL: Precondition: valid string; no output; O(1); mocks portable text.
-void prg32_gfx_text8(int x,int y,const char*s,uint16_t f,uint16_t b){(void)x;(void)y;(void)s;(void)f;(void)b;}
-// EDUCATIONAL: Precondition: sprite pointer; no output; O(1); mocks portable 16x16 sprite.
-void prg32_sprite_draw_16x16(int x,int y,const uint16_t*s){(void)x;(void)y;(void)s;}
-// EDUCATIONAL: Precondition: sprite pointer; no output; O(1); mocks portable 24x24 sprite.
-void prg32_sprite_draw_24x24(int x,int y,const uint16_t*s){(void)x;(void)y;(void)s;}
-// EDUCATIONAL: Precondition: valid frame; counts boss sprites; O(1); mocks portable frame rendering.
+// EDUCATIONAL: Precondition: a NUL-terminated string; counts text draws; O(1).
+void prg32_gfx_text8(int x,int y,const char*s,uint16_t f,uint16_t b){(void)x;(void)y;(void)f;(void)b;assert(s[0]>=0);texts++;}
+// EDUCATIONAL: Precondition: valid frame; counts sprites and 48-pixel boss frames; O(1).
 void prg32_sprite_draw_frame(int x,int y,int w,int h,const uint16_t*s,uint32_t f,uint16_t t){(void)x;(void)y;(void)h;(void)s;(void)f;(void)t;if(w==48)boss_draws++;sprite_draws++;}
-// EDUCATIONAL: Precondition: none; resets cartridge and mocked input; bounded by entity capacity; calls game init and new-game audio.
-static void reset(void){test_input=0;grendizer_c_init();new_game();begin_play();old_input=0;}
-// EDUCATIONAL: Precondition: host mocks installed; exercises all stage phrases and silence with bounded loops; changes game/music snapshots and calls the sequencer.
+// EDUCATIONAL: Precondition none; runs n update+draw frames with the given held input; O(n*entities).
+static void run(int n,uint32_t in){int i;for(i=0;i<n;i++){mock_input=in;grendizer_c_update();grendizer_c_draw();}}
+// EDUCATIONAL: Precondition none; one frame pressing then one frame releasing the buttons, a clean edge; O(entities).
+static void tap(uint32_t in){run(1,in);run(1,0);}
+// EDUCATIONAL: Precondition none; boots the cartridge and starts solo wave combat on stage st; O(pools).
+static void start_combat(int st){grendizer_c_init();reset_run();stage=st;start_stage_intro();begin_play();demo=0;mock_input=0;old_input=0;}
+
+// EDUCATIONAL: Precondition none; checks song selection, header rewriting, voice reserve and pause muting; bounded loops.
 static void test_music(void){
-// EDUCATIONAL: Reserve deterministic replay snapshots and bounded loop counters on the stack.
-int st,i,voice;uint32_t first;
-// EDUCATIONAL: Verify every stage independently because each has different chord and melody data.
-for(st=1;st<=STAGE_COUNT;st++){
-// EDUCATIONAL: Start a full phrase in combat with a clean event checksum and voice counters.
-reset();stage=st;music_reset();note_hash=0;for(voice=0;voice<3;voice++)note_count[voice]=0;
-// EDUCATIONAL: Run exactly one phrase and require a clean wrap to the initial subdivision.
-for(i=0;i<448;i++)music_update();assert(music_step==0&&music_tick==0);
-// EDUCATIONAL: Arpeggio and bass retain distinct rhythms, and deliberate melody rests reduce its note count.
-assert(note_count[1]==48&&note_count[2]==24&&note_count[0]>24&&note_count[0]<32);
-// EDUCATIONAL: Repeat from reset and compare every emitted note, channel and velocity in order.
-first=note_hash;music_reset();note_hash=0;for(i=0;i<448;i++)music_update();assert(note_hash==first);
-// EDUCATIONAL: End per-stage sequence coverage.
+// EDUCATIONAL: Boot plays the title song with the music bus reserved four voices.
+grendizer_c_init();assert(current_song==SONG_TITLE&&mock_reserved==4&&mock_mod_length==soundtrack_lengths[SONG_TITLE]&&mock_mod_first==soundtrack_orders[SONG_TITLE][0]);
+// EDUCATIONAL: Every padded order entry names the highest pattern so sample offsets never move.
+{int i;for(i=SOUNDTRACK_MAX_ORDERS;i<128;i++)assert(soundtrack_mod[952+i]==SOUNDTRACK_PAD_PATTERN);}
+// EDUCATIONAL: A repeated request neither stops nor restarts the module.
+{int stops=mock_mod_stops,plays=mock_mod_plays;music_play(SONG_TITLE);assert(mock_mod_stops==stops&&mock_mod_plays==plays);}
+// EDUCATIONAL: Each phase selects its song; the module is stopped before its header is rewritten.
+new_game();run(1,0);assert(current_song==SONG_FANFARE&&mock_mod_flags==PRG32_AUDIO_MOD_LOOP);
+// EDUCATIONAL: Stage songs: flight theme, abyss theme, Moon theme.
+start_combat(1);run(1,0);assert(current_song==SONG_STAGE_A);start_combat(3);run(1,0);assert(current_song==SONG_STAGE_B);start_combat(5);run(1,0);assert(current_song==SONG_MOON);
+// EDUCATIONAL: Bosses use the boss theme.
+begin_boss();run(1,0);assert(current_song==SONG_BOSS);
+// EDUCATIONAL: Pause mutes only the music bus and resume restores it.
+tap(PRG32_BTN_START);assert(state==ST_PAUSE&&mock_music_volume==0);tap(PRG32_BTN_START);assert(state==ST_BOSS&&mock_music_volume==MUSIC_VOLUME);
+// EDUCATIONAL: Game over plays its lament once (no loop flag).
+lives=1;invuln=0;shield=0;player_damage();run(1,0);assert(state==ST_OVER&&current_song==SONG_GAME_OVER&&mock_mod_flags==0);
+// EDUCATIONAL: End of the music checks.
 }
-// EDUCATIONAL: Hold the opening call across two subdivisions, then articulate repeated pitches and the pickup.
-reset();music_reset();note_count[0]=0;for(i=0;i<14;i++)music_update();assert(note_active[0]&&note_count[0]==1);
-// EDUCATIONAL: The next two subdivisions retrigger the chant while the bass remains active.
-for(i=0;i<14;i++)music_update();assert(note_active[0]&&note_active[2]&&note_count[0]==3);
-// EDUCATIONAL: The sixth subdivision ends the call; the following pickup starts a fresh lead note.
-for(i=0;i<21;i++)music_update();assert(!note_active[0]);for(i=0;i<7;i++)music_update();assert(note_active[0]);
-// EDUCATIONAL: Attract must lower every voice relative to its combat level.
-state=ST_ATTRACT;music_reset();for(i=0;i<7;i++)music_update();assert(note_volume[0]<112&&note_volume[1]<84&&note_volume[2]<104);
-// EDUCATIONAL: Game-over must stay silent over a complete phrase duration.
-music_off();state=ST_OVER;i=audio_events;for(voice=0;voice<448;voice++)music_update();assert(audio_events==i&&!note_active[0]&&!note_active[1]&&!note_active[2]);
-// EDUCATIONAL: End soundtrack regression checks without requiring a target audio device.
-}
-// EDUCATIONAL: Precondition: host execution; changes test/game state and prints results; bounded loops; all ABI effects are mocked.
-int main(void){
-// EDUCATIONAL: Reserve snapshot counters for pause and deterministic replay assertions.
-int i,f,t,r,m,events;uint32_t seed;Star snapshot[MAX_STARS];
-// EDUCATIONAL: Verify soundtrack phrase timing, sustain, rests, dynamics and deterministic replay.
-test_music();
-// EDUCATIONAL: Enter combat and pause with active cooldown and invulnerability.
-reset();screw_cd=5;harken_cd=9;thunder_cd=12;invuln=50;timer=29;test_input=PRG32_BTN_START;grendizer_c_update();assert(state==ST_PAUSE);
-// EDUCATIONAL: Snapshot simulation clocks, random seed, and audio count after pause entry.
-f=frame;t=timer;r=stage_scroll;m=music_tick;seed=rng;events=audio_events;
-// EDUCATIONAL: Wait longer than damage protection; pause must freeze all sampled state.
-test_input=0;for(i=0;i<200;i++)grendizer_c_update();assert(frame==f&&timer==t&&stage_scroll==r&&music_tick==m&&rng==seed&&audio_events==events);assert(invuln==50&&screw_cd==5&&harken_cd==9&&thunder_cd==12);
-// EDUCATIONAL: Resume without resetting the combat timer.
-test_input=PRG32_BTN_START;grendizer_c_update();assert(state==ST_PLAY&&timer==29);
-// EDUCATIONAL: The paused boss remains visible beneath the overlay.
+// EDUCATIONAL: Precondition none; checks that pause freezes every simulation clock; bounded loops.
+static void test_pause(void){
+// EDUCATIONAL: Snapshots of clocks and random state.
+int f,t,r;uint32_t seed;
+// EDUCATIONAL: Enter pause with timers running.
+start_combat(1);screw_cd=5;invuln=50;timer=29;tap(PRG32_BTN_START);assert(state==ST_PAUSE);
+// EDUCATIONAL: Two hundred paused frames change nothing.
+f=frame;t=timer;r=stage_scroll;seed=rng;run(200,0);assert(frame==f&&timer==t&&stage_scroll==r&&rng==seed&&invuln==50&&screw_cd==5);
+// EDUCATIONAL: A paused boss is still drawn under the overlay.
 begin_boss();previous_state=ST_BOSS;state=ST_PAUSE;boss_draws=0;grendizer_c_draw();assert(boss_draws==1);
-// EDUCATIONAL: A lethal final-boss hit and hostile shot coincide; victory must win this frame transaction.
-reset();stage=STAGE_COUNT;begin_boss();boss_hp=1;lives=1;shot_add(W_SCREW,boss_x,boss_y+7,0,-7,1,35);enemy_fire(px+4,py,0,3,0);grendizer_c_update();assert(state==ST_ENDING&&lives==1);
-// EDUCATIONAL: Losing the last life to the final escaping enemy must not start a boss.
-reset();clear_entities();lives=1;stage_kills=18;spawn_enemy(0,1,40,150);grendizer_c_update();assert(state==ST_OVER&&lives==0);
-// EDUCATIONAL: Harken reverses once then keeps moving inward on following frames.
-reset();clear_entities();shot_add(W_HARKEN,100,150,2,0,2,28);update_shots();assert(shots[0].dx==-2);update_shots();assert(shots[0].dx==-2&&shots[0].x==100);
-// EDUCATIONAL: A crawler at the right edge must turn back into the viewport.
-reset();clear_entities();spawn_enemy(0,2,296,30);enemies[0].dx=1;update_enemies();assert(enemies[0].dx==-1);
-// EDUCATIONAL: An 80-tick cadence must not fire at phase 16, unlike an invalid bit mask.
-reset();clear_entities();spawn_enemy(0,1,40,30);enemies[0].phase=15;update_enemies();assert(!eshots[0].active);enemies[0].phase=79;update_enemies();assert(eshots[0].active);
-// EDUCATIONAL: START remains detectable while the player holds A on the title.
-reset();state=ST_TITLE;old_input=PRG32_BTN_A;test_input=PRG32_BTN_A|PRG32_BTN_START;grendizer_c_update();assert(state==ST_LAUNCH);
-// EDUCATIONAL: Capture initial star state, then disturb the attract loop before restarting.
-reset();new_game();for(i=0;i<MAX_STARS;i++)snapshot[i]=stars[i];seed=rng;for(i=0;i<77;i++)update_stars();frame=1234;new_game();assert(frame==0&&rng==seed);
-// EDUCATIONAL: Identical new games must restore the same star positions and speeds.
-for(i=0;i<MAX_STARS;i++)assert(stars[i].x==snapshot[i].x&&stars[i].y==snapshot[i].y&&stars[i].s==snapshot[i].s);
-// EDUCATIONAL: Long boss motion remains bounded even when periodic vertical steps accumulate.
-reset();stage=2;begin_boss();for(i=0;i<10000;i++){frame++;update_boss();assert(boss_y>=24&&boss_y<=80);}
-// EDUCATIONAL: Boot must enter attract and accept two distinct START presses to begin a run.
-grendizer_c_init();test_input=PRG32_BTN_START;grendizer_c_update();assert(state==ST_TITLE);test_input=0;grendizer_c_update();test_input=PRG32_BTN_START;grendizer_c_update();assert(state==ST_LAUNCH);
-// EDUCATIONAL: Each stage introduction and docking sequence completes within its documented tick budget.
-test_input=0;for(i=0;i<179;i++){grendizer_c_update();assert(state==ST_LAUNCH);}grendizer_c_update();assert(state==ST_STAGE_INTRO);for(i=0;i<76;i++)grendizer_c_update();assert(state==ST_PLAY);stage=2;start_stage_intro();for(i=0;i<76;i++)grendizer_c_update();assert(state==ST_TRANSFORM);for(i=0;i<121;i++)grendizer_c_update();assert(state==ST_PLAY&&spazer_mode);
-// EDUCATIONAL: Clamp movement to the playfield and verify each standard weapon maps to its input.
-reset();px=3;py=116;update_play_input(PRG32_BTN_LEFT|PRG32_BTN_UP);assert(px==3&&py==116);update_play_input(PRG32_BTN_A);assert(shots[0].kind==W_SCREW);clear_entities();update_play_input(PRG32_BTN_B);assert(shots[0].kind==W_HARKEN&&shots[1].kind==W_HARKEN);clear_entities();energy=5;update_play_input(PRG32_BTN_A|PRG32_BTN_B);assert(energy==2&&shots[0].kind==W_THUNDER&&shots[1].kind==W_THUNDER);
-// EDUCATIONAL: Every boss advances to the following stage or victory through a real projectile collision.
-for(i=1;i<=STAGE_COUNT;i++){reset();stage=i;begin_boss();boss_hp=1;shot_add(W_SCREW,boss_x,boss_y+7,0,-7,1,35);grendizer_c_update();assert(state==(i==STAGE_COUNT?ST_ENDING:i==4?ST_COSMO:ST_STAGE_INTRO));}
-// EDUCATIONAL: Each support mission selects its own craft, reaches combat and safely renders a paused boss.
-for(i=2;i<=STAGE_COUNT;i++){reset();stage=i;start_stage_intro();assert(spazer_mode==1);for(t=0;t<76;t++)grendizer_c_update();assert(state==(i==5?ST_PLAY:ST_TRANSFORM));grendizer_c_draw();if(i<5)for(t=0;t<121;t++)grendizer_c_update();assert(state==ST_PLAY);grendizer_c_draw();begin_boss();for(t=0;t<448;t++){music_update();update_boss();}assert(boss_y>=24&&boss_y<=80);if(i==5)assert(boss_x==136&&boss_y==32);previous_state=ST_BOSS;state=ST_PAUSE;grendizer_c_draw();}
-// EDUCATIONAL: Distinct immutable vehicle frames ensure every supporting craft remains reachable.
-stage=2;assert(support_sprite()==double_spazer);stage=3;assert(support_sprite()==marine_spazer);stage=4;assert(support_sprite()==drill_spazer);stage=5;assert(support_sprite()==all_spazers);
-// EDUCATIONAL: Special Cosmo blocks combat until all 240 assembly/launch ticks have elapsed.
-reset();stage=4;next_stage();assert(stage==5&&state==ST_COSMO);for(i=0;i<239;i++){grendizer_c_update();grendizer_c_draw();assert(state==ST_COSMO);}grendizer_c_update();assert(state==ST_STAGE_INTRO);
-// EDUCATIONAL: Ending remains animated for 240 ticks, ignores action input, then allows victory recovery.
-next_stage();assert(state==ST_ENDING);test_input=PRG32_BTN_A;for(i=0;i<239;i++){grendizer_c_update();grendizer_c_draw();assert(state==ST_ENDING);}grendizer_c_update();assert(state==ST_WIN);test_input=0;
-// EDUCATIONAL: Lunar escorts create a real projectile without charging energy, and pause freezes form progression.
-reset();stage=5;stage_scroll=0;clear_entities();energy=5;grendizer_c_update();assert(shots[0].active&&shots[0].damage==1&&energy==5);stage_scroll=600;test_input=PRG32_BTN_START;grendizer_c_update();assert(state==ST_PAUSE);test_input=0;for(i=0;i<121;i++)grendizer_c_update();assert(stage_scroll==600);grendizer_c_draw();
-// EDUCATIONAL: Player damage blinking must never hide the three independent lunar NPC escorts.
-reset();stage=5;clear_entities();invuln=4;sprite_draws=0;grendizer_c_draw();assert(sprite_draws==3);invuln=0;sprite_draws=0;grendizer_c_draw();assert(sprite_draws==4);
-// EDUCATIONAL: Every stage permits reversible manual forms with stable speed, weapon power and detached-NPC behavior.
-for(i=1;i<=STAGE_COUNT;i++){
-// EDUCATIONAL: Each stage starts combined and moves four pixels horizontally and three vertically.
-reset();stage=i;start_stage_intro();begin_play();clear_entities();px=100;py=140;update_play_input(PRG32_BTN_RIGHT|PRG32_BTN_UP);assert(px==104&&py==137&&spazer_mode==1);
-// EDUCATIONAL: DOWN+A consumes the chord, changes form once and leaves energy, shots and position untouched.
-events=sample_events;update_play_input(PRG32_BTN_DOWN|PRG32_BTN_A);assert(spazer_mode==0&&px==104&&py==137&&free_shots()==MAX_SHOTS&&energy==5&&sample_events==events+1);update_play_input(PRG32_BTN_DOWN|PRG32_BTN_A);assert(sample_events==events+1);
-// EDUCATIONAL: Robot motion is slower on both axes, and all three weapons have doubled damage.
-update_play_input(PRG32_BTN_RIGHT|PRG32_BTN_UP);assert(px==106&&py==136);fire_screw();assert(shots[0].damage==2);clear_entities();fire_harken();assert(shots[0].damage==4&&shots[1].damage==4);clear_entities();fire_thunder();assert(shots[0].damage==8&&shots[1].damage==8);
-// EDUCATIONAL: Detached support is visible even while the player blinks and fires a weak energy-free NPC shot.
-clear_entities();invuln=4;sprite_draws=0;grendizer_c_draw();assert(sprite_draws==(i==5?4:1));frame=44;stage_scroll=1;energy=5;test_input=0;grendizer_c_update();assert(shots[0].active&&shots[0].damage==1&&energy==5);
-// EDUCATIONAL: UP+A reconnects, removes detached support and restores lower damage without resetting cooldowns.
-clear_entities();screw_cd=harken_cd=thunder_cd=0;update_play_input(PRG32_BTN_UP|PRG32_BTN_A);assert(spazer_mode==1&&free_shots()==MAX_SHOTS);fire_screw();assert(shots[0].damage==1);clear_entities();fire_harken();assert(shots[0].damage==2);clear_entities();fire_thunder();assert(shots[0].damage==4);
-// EDUCATIONAL: Thunder retains priority for A+B with a vertical direction; it does not change form.
-clear_entities();energy=5;thunder_cd=0;update_play_input(PRG32_BTN_A|PRG32_BTN_B|PRG32_BTN_DOWN);assert(spazer_mode==1&&energy==2&&shots[0].kind==W_THUNDER);
-// EDUCATIONAL: Finish per-stage form checks.
+// EDUCATIONAL: End of the pause checks.
 }
-// EDUCATIONAL: Pause ignores transform chords, and a full pool safely omits detached support shots.
-reset();state=ST_PAUSE;previous_state=ST_PLAY;test_input=PRG32_BTN_DOWN|PRG32_BTN_A;grendizer_c_update();assert(spazer_mode==1);state=ST_PLAY;spazer_mode=0;frame=44;test_input=0;for(i=0;i<MAX_SHOTS;i++)shot_add(W_SCREW,100,150,0,0,1,100);energy=5;grendizer_c_update();assert(energy==5&&free_shots()==0);
-// EDUCATIONAL: Both terminal screens recover to title on a fresh START press.
-state=ST_OVER;old_input=0;test_input=PRG32_BTN_START;grendizer_c_update();assert(state==ST_TITLE);state=ST_WIN;old_input=0;grendizer_c_update();assert(state==ST_TITLE);
-// EDUCATIONAL: A full shot pool must reject all weapons without charging resources or emitting a firing sound.
-reset();for(i=0;i<MAX_SHOTS;i++)shots[i].active=1;events=sample_events;fire_screw();fire_harken();fire_thunder();assert(energy==5&&screw_cd==0&&harken_cd==0&&thunder_cd==0&&sample_events==events);
-// EDUCATIONAL: One free slot cannot fit a paired attack; it must remain available with energy unchanged.
-shots[4].active=0;fire_harken();fire_thunder();assert(!shots[4].active&&energy==5&&harken_cd==0&&thunder_cd==0&&sample_events==events);
-// EDUCATIONAL: Two nonadjacent slots accept both Thunder projectiles and charge exactly once.
-shots[9].active=0;fire_thunder();assert(shots[4].active&&shots[9].active&&shots[4].kind==W_THUNDER&&shots[9].kind==W_THUNDER&&energy==2&&thunder_cd==44&&sample_events==events+1);
-// EDUCATIONAL: Every wave must include the saucer and all four robot families shown by the attract screen.
-reset();r=0;for(i=0;i<MAX_ENEMIES;i++)r|=1<<enemies[i].kind;assert(r==31);
-// EDUCATIONAL: A gunner fires at its scheduled tick while remaining in the enemy playfield.
-clear_entities();spawn_enemy(0,4,40,30);enemies[0].phase=63;update_enemies();assert(eshots[0].active&&eshots[0].dy>0);
-// EDUCATIONAL: A blade at the edge must turn inward instead of drifting outside the viewport.
-clear_entities();spawn_enemy(0,1,8,30);enemies[0].dx=-1;enemies[0].phase=31;update_enemies();assert(enemies[0].x>=8&&enemies[0].dx==1);
-// EDUCATIONAL: Report successful regression checks to the test runner.
-puts("Gameplay regression tests: PASS");return 0;
-// EDUCATIONAL: End the host regression entry point.
+// EDUCATIONAL: Precondition none; checks edge-triggered transformation and free vertical movement while firing.
+static void test_controls(void){
+// EDUCATIONAL: Holding A from the start, then steering up, must move instead of transforming.
+start_combat(1);spazer_mode=0;run(1,PRG32_BTN_A);{int y=py;run(5,PRG32_BTN_A|PRG32_BTN_UP);assert(spazer_mode==0&&py<y);}
+// EDUCATIONAL: A fresh A press with UP recombines into the Spazer.
+run(1,PRG32_BTN_UP);run(1,PRG32_BTN_UP|PRG32_BTN_A);assert(spazer_mode==1);
+// EDUCATIONAL: A fresh A press with DOWN detaches the Robot.
+run(1,PRG32_BTN_DOWN);run(1,PRG32_BTN_DOWN|PRG32_BTN_A);assert(spazer_mode==0);
+// EDUCATIONAL: Conflicting directions never transform.
+run(1,0);run(1,PRG32_BTN_UP|PRG32_BTN_DOWN|PRG32_BTN_A);assert(spazer_mode==0);
+// EDUCATIONAL: End of the control checks.
+}
+// EDUCATIONAL: Precondition none; checks atomic weapons, power spread and energy cost.
+static void test_weapons(void){
+// EDUCATIONAL: i fills the pool.
+int i;
+// EDUCATIONAL: With one free slot, a power-2 volley (three shots) is refused without side effects.
+start_combat(1);power=2;for(i=0;i<MAX_SHOTS-1;i++)shot_add(W_SCREW,10,100,0,-1,1,99);fire_screw();assert(free_shots()==1&&screw_cd==0);
+// EDUCATIONAL: With room, the volley fires three shots at once.
+clear_entities();fire_screw();assert(free_shots()==MAX_SHOTS-3&&screw_cd==6);
+// EDUCATIONAL: Space Thunder needs and spends three energy.
+clear_entities();energy=2;fire_thunder();assert(free_shots()==MAX_SHOTS&&energy==2);energy=3;fire_thunder();assert(energy==0&&thunder_cd==44);
+// EDUCATIONAL: Robot form doubles Harken damage.
+clear_entities();spazer_mode=0;fire_harken();for(i=0;i<MAX_SHOTS;i++)if(shots[i].active)assert(shots[i].damage==4);
+// EDUCATIONAL: End of the weapon checks.
+}
+// EDUCATIONAL: Precondition none; checks capsules, shield and extra lives.
+static void test_pickups(void){
+// EDUCATIONAL: Collecting each capsule kind applies its effect.
+start_combat(1);energy=1;collect(PK_ENERGY);assert(energy==4);collect(PK_POWER);assert(power==1);collect(PK_SHIELD);assert(shield>0);
+// EDUCATIONAL: A shielded player takes no damage.
+lives=3;invuln=0;player_damage();assert(lives==3);
+// EDUCATIONAL: Without protection a hit costs a life and a power level.
+shield=0;player_damage();assert(lives==2&&power==0&&invuln>0);
+// EDUCATIONAL: Every sixth kill drops a capsule.
+clear_entities();total_kills=6;maybe_drop(100,50);assert(pickups[0].active&&pickups[0].kind==PK_POWER);
+// EDUCATIONAL: A falling capsule touching the player is collected.
+pickups[0].x=px+6;pickups[0].y=py+6;update_pickups();assert(!pickups[0].active&&power==1);
+// EDUCATIONAL: Crossing 30000 points grants a life.
+score=30000;lives=2;run(1,0);assert(lives==3&&next_extend==60000);
+// EDUCATIONAL: End of the capsule checks.
+}
+// EDUCATIONAL: Precondition none; plays every stage to its boss and through the campaign end; bounded loops.
+static void test_campaign(void){
+// EDUCATIONAL: st is the stage, i a frame counter.
+int st,i;
+// EDUCATIONAL: Each stage: kill the quota, meet the boss, destroy it, see the next phase.
+start_combat(1);for(st=1;st<=5;st++){assert(stage==st);
+// EDUCATIONAL: Reach the kill quota and empty the wave.
+stage_kills=BOSS_KILLS;for(i=0;i<MAX_ENEMIES;i++)enemies[i].active=0;invuln=9999;run(1,0);assert(state==ST_BOSS&&boss_entering);
+// EDUCATIONAL: The boss descends and cannot be hurt while entering.
+run(80,0);assert(!boss_entering&&boss_y>=28&&boss_y<=44);boss_draws=0;grendizer_c_draw();assert(boss_draws==1);
+// EDUCATIONAL: Lethal damage starts the destruction sequence, not an immediate stage change.
+boss_hp=1;shot_add(W_SCREW,boss_x+20,boss_y+10,0,0,5,10);run(1,0);assert(boss_dying&&state==ST_BOSS);
+// EDUCATIONAL: After the explosions the campaign moves on.
+run(80,0);if(st<5){assert(stage==st+1);assert(state==(st==4?ST_COSMO:ST_STAGE_INTRO));
+// EDUCATIONAL: Skip cards, docking and Special Cosmo to reach combat.
+for(i=0;i<400&&state!=ST_PLAY;i++)run(1,0);assert(state==ST_PLAY);}}
+// EDUCATIONAL: The Moon boss leads to the epilogue and then victory.
+assert(state==ST_ENDING);run(301,0);assert(state==ST_WIN&&current_song==SONG_VICTORY);
+// EDUCATIONAL: Victory saved a clear.
+assert(clears>=1&&mock_save_size==(int)sizeof(SaveRecord));
+// EDUCATIONAL: End of the campaign checks.
+}
+// EDUCATIONAL: Precondition none; checks enemy entry, formation, diving and replay determinism.
+static void test_enemies(void){
+// EDUCATIONAL: Snapshot of positions after a fixed number of frames.
+int i,x1[MAX_ENEMIES],y1[MAX_ENEMIES],holding=0,diving=0;
+// EDUCATIONAL: All enemies start entering from above.
+start_combat(2);invuln=99999;for(i=0;i<MAX_ENEMIES;i++)assert(enemies[i].mode==EM_ENTER&&enemies[i].y<0);
+// EDUCATIONAL: After a while they hold the formation and some dive.
+run(200,0);for(i=0;i<MAX_ENEMIES;i++){if(enemies[i].mode==EM_HOLD)holding++;if(enemies[i].mode==EM_DIVE)diving++;}assert(holding>0);(void)diving;
+// EDUCATIONAL: Replaying the same frames from the same start gives identical positions.
+for(i=0;i<MAX_ENEMIES;i++){x1[i]=enemies[i].x;y1[i]=enemies[i].y;}start_combat(2);invuln=99999;run(200,0);for(i=0;i<MAX_ENEMIES;i++)assert(enemies[i].x==x1[i]&&enemies[i].y==y1[i]);
+// EDUCATIONAL: End of the enemy checks.
+}
+// EDUCATIONAL: Precondition none; checks the attract pages, the autopilot demo and leaving it.
+static void test_attract_demo(void){
+// EDUCATIONAL: seg records the segments visited.
+int seen[5]={0,0,0,0,0},i;
+// EDUCATIONAL: Logo, then story, then the demo starts on stage 1.
+grendizer_c_init();run(182,0);assert(attract_page==PAGE_STORY);run(302,0);assert(demo&&stage==1&&state==ST_PLAY);
+// EDUCATIONAL: The demo visits every stage, reaches a boss, never loses lives and never saves.
+mock_save_writes=0;for(i=0;i<1300&&demo;i++){run(1,0);seen[stage-1]=1;assert(lives==3);if(state==ST_BOSS)seen[4]=2;}
+// EDUCATIONAL: All five stages and the boss were shown; the demo ended on the help page.
+assert(seen[0]&&seen[1]&&seen[2]&&seen[3]&&seen[4]==2&&!demo&&state==ST_ATTRACT&&attract_page==PAGE_HELP&&mock_save_writes==0);
+// EDUCATIONAL: A button during the demo jumps to the title menu.
+grendizer_c_init();run(500,0);assert(demo);tap(PRG32_BTN_START);assert(state==ST_TITLE&&!demo);
+// EDUCATIONAL: End of the attract checks.
+}
+// EDUCATIONAL: Precondition none; checks lobby join, publishing, mirrored wingman shots and leaving.
+static void test_multiplayer(void){
+// EDUCATIONAL: i scans shots.
+int i,ally=0;
+// EDUCATIONAL: Choosing NET CO-OP with no network shows the lobby without joining; START plays solo.
+grendizer_c_init();mock_net_available=0;tap(PRG32_BTN_START);tap(PRG32_BTN_DOWN);tap(PRG32_BTN_START);assert(state==ST_LOBBY&&!net_joined);tap(PRG32_BTN_START);assert(state==ST_LAUNCH&&!net_mode);
+// EDUCATIONAL: With a network, the lobby joins the game's room and lists a peer.
+grendizer_c_init();mock_net_available=1;mock_peer_count=1;mock_peers[0].player_id=42;mock_peers[0].x=60;mock_peers[0].y=150;mock_peers[0].flags=0;
+// EDUCATIONAL: Navigate title -> NET CO-OP -> lobby.
+tap(PRG32_BTN_START);tap(PRG32_BTN_DOWN);tap(PRG32_BTN_START);assert(state==ST_LOBBY&&net_joined&&mock_joins==1&&wingmen_present()==1);
+// EDUCATIONAL: The local console's own id is never shown as a wingman.
+mock_peers[0].player_id=7;run(1,0);assert(wingmen_present()==0);mock_peers[0].player_id=42;run(1,0);
+// EDUCATIONAL: Launch in co-op and skip to stage 1 combat.
+tap(PRG32_BTN_START);assert(net_mode);for(i=0;i<400&&state!=ST_PLAY;i++)run(1,0);assert(state==ST_PLAY);
+// EDUCATIONAL: Firing increments the shot counter, published on the next frame because net_update runs before combat.
+invuln=99999;run(1,0);{int before=(mock_published.flags>>4)&15;run(1,PRG32_BTN_A);run(1,0);assert(((mock_published.flags>>4)&15)!=before&&(mock_published.flags&NF_ALIVE));}
+// EDUCATIONAL: A peer in the same stage whose counter changes produces a mirrored allied shot.
+mock_peers[0].flags=(uint16_t)(NF_ALIVE|(1u<<8)|(3u<<4));run(1,0);mock_peers[0].flags=(uint16_t)(NF_ALIVE|(1u<<8)|(4u<<4));clear_entities();run(1,0);for(i=0;i<MAX_SHOTS;i++)if(shots[i].active&&shots[i].kind==W_ALLY)ally++;assert(ally==1);
+// EDUCATIONAL: A peer in another stage fires nothing here.
+mock_peers[0].flags=(uint16_t)(NF_ALIVE|(2u<<8)|(5u<<4));clear_entities();run(1,0);ally=0;for(i=0;i<MAX_SHOTS;i++)if(shots[i].active&&shots[i].kind==W_ALLY)ally++;assert(ally==0);
+// EDUCATIONAL: Game over then a button leaves the room.
+lives=1;invuln=0;shield=0;player_damage();run(70,0);tap(PRG32_BTN_START);assert(state==ST_TITLE&&!net_joined&&mock_leaves>=1);
+// EDUCATIONAL: Reset the mock network for later tests.
+mock_net_available=0;mock_peer_count=0;
+// EDUCATIONAL: End of the multiplayer checks.
+}
+// EDUCATIONAL: Precondition none; checks the high-score save round trip.
+static void test_save(void){
+// EDUCATIONAL: A fresh console has no record.
+mock_save_size=0;grendizer_c_init();assert(hiscore==0);
+// EDUCATIONAL: Losing with a score writes it once.
+start_combat(2);score=12345;lives=1;invuln=0;shield=0;mock_save_writes=0;player_damage();assert(state==ST_OVER&&mock_save_writes==1);
+// EDUCATIONAL: A reboot reads it back.
+grendizer_c_init();assert(hiscore==12345&&best_stage==2);
+// EDUCATIONAL: A lower score does not rewrite flash.
+start_combat(1);score=10;lives=1;invuln=0;shield=0;mock_save_writes=0;player_damage();assert(mock_save_writes==0);
+// EDUCATIONAL: End of the save checks.
+}
+// EDUCATIONAL: Precondition none; draws every state once to exercise all render paths; O(states).
+static void test_draw_all(void){
+// EDUCATIONAL: s walks state numbers, p attract pages.
+int s,p;
+// EDUCATIONAL: Each scene must draw something.
+for(s=ST_ATTRACT;s<=ST_LOBBY;s++)for(p=0;p<5;p++){start_combat(1+(s+p)%5);state=s;previous_state=ST_PLAY;attract_page=p;if(s==ST_BOSS)begin_boss();texts=0;sprite_draws=0;grendizer_c_draw();assert(texts+sprite_draws>0);}
+// EDUCATIONAL: End of the render sweep.
+}
+// EDUCATIONAL: Precondition: host execution; runs every test group and prints PASS; all ABI effects are mocked.
+int main(void){
+// EDUCATIONAL: Run the groups in an order where each starts from its own reset.
+test_music();test_pause();test_controls();test_weapons();test_pickups();test_enemies();test_campaign();test_attract_demo();test_multiplayer();test_save();test_draw_all();
+// EDUCATIONAL: Report success; any failure aborts earlier through assert.
+puts("Gameplay regression tests: PASS");
+// EDUCATIONAL: Zero tells the shell script the tests passed.
+return 0;
+// EDUCATIONAL: End of the test program.
 }

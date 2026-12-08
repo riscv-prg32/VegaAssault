@@ -1,50 +1,66 @@
-# Game Design — Vega Assault
+# Game Design — Vega Assault 2.0
 
 ## Design target
 
-A compact PRG32 game that feels like an early/mid-1980s Japanese arcade shooter: immediate controls, short attack loops, readable sprites, hard projectile patterns, short inter-stage cinematics, a persistent score chase and an attract sequence.
+A PRG32 vertical shooter with the feel of an early-1980s Japanese arcade game:
+- Saucer formations swoop in and dive at the player.
+- Bosses telegraph their attacks.
+- A score chase is kept across power cycles.
+- An attract loop sells the game.
+
+It is set in the *UFO Robot Grendizer* story. The tribute shows in the lore and in the look of the hero machines; every asset is original.
+
+## Story frame (shown in the prologue and briefings)
+
+Planet Fleed fell to King Vega. Prince Duke Fleed escaped with the robot Grendizer and found refuge at the Space Science Lab on Earth. Vega now attacks from the Skull Moon base. Each mission briefing names who flies with Duke:
+1. **Earth Defense**: Vega saucers raid the Space Science Lab.
+2. **Double Spazer**: Koji Kabuto joins in the sky.
+3. **Marine Spazer**: Hikaru Makiba dives to the sea floor.
+4. **Drill Spazer**: Maria Grace Fleed drills toward Vega's mine.
+5. **Skull Moon**: the three Spazers combine into Special Cosmo and launch to the Moon.
+
+Bosses: Vega Beast, Blacky's Sky Beast, Sea Tyrant, Gandal's Borer, Skull Moon Base.
 
 ## Player systems
 
-### Screw Crusher
-Fast, low-damage straight projectile. Six-frame reload. Intended as the default attack and score-combo builder.
-
-### Double Harken
-Two blades launch diagonally outward and then reverse their horizontal component late in flight. Each hit causes double damage. The longer cooldown forces deliberate use.
-
-### Space Thunder
-A two-column vertical energy strike. Four damage per hit, 44-frame cooldown and three-energy cost. Energy is gained from kills to prevent unlimited boss melting.
-
-### Survival
-Three lives. A hit grants temporary invulnerability and breaks the combo. D-pad movement is constrained to the lower combat area to preserve classic shooter composition.
+| System | Rule |
+| --- | --- |
+| Screw Crusher (A) | Reload 6 frames. Power 0/1/2 fires 1/2/3 shots in a spread. Damage 1 combined, 2 Robot. |
+| Double Harken (B) | Two blades fly outward and swing back. Reload 18 frames. Damage 2 combined, 4 Robot. |
+| Space Thunder (A+B) | Two bolts with screen shake. Reload 44 frames; costs 3 of 9 energy. Damage 4 combined, 8 Robot. |
+| Transformation | A fresh A press with UP (combine, speed 4) or DOWN (Robot, speed 2) held. Holding A fires without changing form. |
+| Energy | +1 per kill, +3 from an E capsule, maximum 9. |
+| Capsules | Every sixth kill drops E (energy), P (power) or S (240-frame shield) in rotation. P beyond level 2 is worth 1,000 points. |
+| Lives | 3 at start, an extra one every 30,000 points (maximum 5). A hit costs a life and a power level and gives 90 frames of invulnerability. |
+| Score | 120 + 55×kind + 15×combo per kill (combo up to 9, reset on hit). 30×damage per boss hit. 1,500×stage per boss. |
 
 ## Enemies
 
-- Saucer: fast horizontal patrol and simple downward fire.
-- Blade robot: lateral movement with periodic aimed-lane fire.
-- Crawler robot: slow descent with horizontal bursts and angled shot.
-- Horn beast: stepped descent with paired crossing projectiles.
-- Gunner robot: rapid lateral movement with twin diagonal shots.
+Five families (BLADE, CRAWLER, BEAST, GUNNER, MINIFO), each with its own shot pattern. They fly in from above to formation slots, sway as a group, and periodically one dives at the player. Dives aim at the player once, at mid-screen. Attack and dive intervals shorten with each stage. Twenty kills bring on the boss.
 
-Enemy visuals are original fan-game designs, not traced or extracted production art.
+## Bosses
 
-## Boss patterns
+Each boss enters with a WARNING message and an alarm. Each has its own pattern:
+- Fan shots.
+- A sweeping arc.
+- Crossing streams.
+- A five-way spread.
+- The Moon base's rotating spiral.
 
-### Stage 1 — Vega Fortress
-Sweeping horizontal movement. Central cannon every attack cycle, side shots on alternating cycles.
+Below half health the boss fires faster and adds aimed shots. Destroying it plays a 75-frame explosion sequence before the next stage.
 
-### Stage 2 — Sea Destroyer
-Moves horizontally and periodically changes altitude. Fires a central diagonal shot plus symmetric side shots.
+## Flow
 
-### Stage 3 — Star Commander
-Alternating fan/crossfire pattern using phase-dependent horizontal velocity and additional outer cannons every third attack cycle.
+```
+ATTRACT (logo → prologue → autopilot demo of 5 stages + boss → help → scores) ⟲
+   └─ any button → TITLE (1 PLAYER | NET CO-OP → LOBBY)
+        └─ LAUNCH → STAGE INTRO → [TRANSFORM docking, stages 2–4] → PLAY → BOSS → next stage
+             stage 5: COSMO assembly → INTRO → PLAY → BOSS → ENDING → WIN
+             lives = 0 → OVER (saves high score) → TITLE
+```
 
-## Stage presentation
+START pauses during play and boss fights. The music bus is muted while paused, and frame, timers and RNG are frozen.
 
-Stage 1 uses primitive-drawn mountain/earth terrain. Stage 2 uses sea/coast bands and scrolling wave marks. Stage 3 is starfield-only. This preserves visual variety without spending tens of kilobytes on background bitmaps.
+## Network co-op
 
-Stage 2 and 3 begin with a four-frame Grendizer/Spazer docking sequence. After docking, the player sprite uses the 32×24 Spazer configuration.
-
-## Attract sequence
-
-The idle loop intentionally mirrors coin-op presentation: title + INSERT COIN, instructions, enemy file, then repeat. Player input jumps to the title; title inactivity returns to attract mode.
+See [docs/game_design.md](docs/game_design.md#network-co-op). Each console runs its own deterministic game. Remote players are drawn as wingmen, and their shots are mirrored as allied shots. Enemies are not synchronized, so every console has its own battle with the same squadron beside it.

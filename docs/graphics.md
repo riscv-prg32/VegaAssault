@@ -1,39 +1,38 @@
 # Graphics and Sprite Pipeline
 
-Sprites use one-byte palette indices into a 14-entry RGB565 palette. A fixed 48x24 RGB565 scratch buffer is decoded before each draw. RGB565 stores red in five bits, green in six, and blue in five, giving a 16-bit pixel representation well suited to embedded displays. A designated value is used for transparency. Terrain and backgrounds are preferentially generated with primitives rather than full-screen bitmaps, preserving cartridge space.
+## Observed PRG32 behaviour
 
-`tools/generate_assets.py` is the authoritative art generator. It produces `src/sprites.c`, `src/sprites.h`, and `assets/sprite-sheet.png`. Generated arrays are derived artifacts: pedagogical modifications should normally begin in the generator, then regenerate and verify the outputs.
+- The game draws into a 320×200 viewport. Firmware bands fill the rest of the 320×240 panel.
+- Current PRG32 firmware keeps an **8-bit indexed** framebuffer. `prg32_gfx_rect`, `prg32_gfx_text8` and `prg32_sprite_draw_frame` take RGB565 colours, and the firmware maps them to palette indices as follows:
+  - The eight named colours (black, white, red, green, blue, yellow, cyan, magenta) are exact.
+  - Every other colour falls to the nearest-below entry of a 6×6×6 colour cube.
+- Consequently a gradient that changes by less than one cube step shows as flat bands, and a near-white like 0xffdf becomes pink (r=5, g=4, b=5 cube entry). Version 2.0 therefore uses 0xe71c (a neutral light grey) for the hit flash.
 
-This pipeline illustrates a general systems principle: expensive authoring representations can be transformed offline into simple runtime representations. The microcontroller spends cycles drawing pixels rather than parsing image formats.
+## Sprites: `tools/generate_assets.py`
 
-## 2026 pixel-art redesign
+- **Hero machines** are hand-authored *mirrored pixel maps*. A string grid is drawn for the left half and mirrored, using a legend of named colours. This makes the silhouettes deliberate and easy to edit:
+  - Grendizer: gold horns, silver face, red chest V, blue armour, saucer wings.
+  - Spazer (combined and solo), Double Spazer (twin wings), Marine Spazer (hull and fins), Drill Spazer (drill nose).
+  - Special Cosmo (the three Spazers combined).
+- **Enemies and bosses** (Vega saucers, the five enemy families, the borer, the Skull Moon base) are drawn procedurally from polygons.
+- All 28 images are stored in one atlas, `sprite_atlas[19840]`, as one palette index per pixel. `SPR_<NAME>` offsets and `_W`/`_H` sizes are emitted in `src/sprites.h`, along with a 20-entry RGB565 palette.
+- At draw time `sprite_draw()` expands one image into a static 48×24 RGB565 buffer and calls `prg32_sprite_draw_frame` with 0xffff as the transparent key.
+- **Why offsets, not pointer tables.** The portable package is relocated at load time but carries no relocation records. A table of `const uint8_t *` would hold link-time absolute addresses (`R_RISCV_32`) that point at the wrong memory on QEMU and hardware. Offsets added to one base symbol are PC-relative and safe. `tools/check_relocations.py` enforces this on every build.
+- The same script writes `assets/sprite-sheet.png`, `store/icon.png` (128×128) and `store/splash.png` (320×200).
 
-The current art pass uses classic cel-animation conventions: dark ink contours, stepped metallic highlights, tapered armor plates, recessed eyes, and articulated gauntlets. The player has a project-specific split crest, cheek fins and divided breastplate; docking uses swept segmented wings. Enemies retain blade, crawler, horned-beast and gunner roles, while bosses now have winged, carapaced and siege silhouettes. These are project design choices, not PRG32 requirements or reproductions of character model sheets.
+## Backgrounds
 
-All 24 frames retain their 16x16, 24x24, 32x24 and 48x24 envelopes ; the four former `transform_*` names are now `double_spazer`, `marine_spazer`, `drill_spazer`, and `all_spazers`. Storage remains 15,232 bytes of indices, a 28-byte palette and a 2,304-byte decode buffer. The 14-color palette uses muted armor tones and bright eyes/reactors; only `0xffff` is transparent. Animation changes limb positions, tread pixels, exhaust or reactor illumination. Docking now moves Grendizer onto the selected support craft; Special Cosmo combines the three support craft without a robot; Grendizer has manually selected robot and combined forms, with the detached craft rendered independently.
+Five procedural parallax backgrounds use only `prg32_gfx_rect`:
+1. **Earth**: dusk gradient, scrolling ridges, the Space Science Lab dome, fields.
+2. **Sky**: blue gradient and clouds at two speeds.
+3. **Sea**: light shafts, sea-floor weed, bubbles.
+4. **Tunnel**: strata, rock walls, lava floor.
+5. **Moon**: star field, Earth in the sky, cratered ground.
 
-Every runtime pixel is generated locally by `tools/generate_assets.py`. Integer polygon fills and ink contours are rasterized offline with Pillow, with no new runtime graphics calls or memory requirements. The Store icon and splash use the same generator. Regenerate the sprite sheet and native gameplay preview after art edits.
+Screen shake offsets all drawing through `cam_x`/`cam_y`.
 
-### Intellectual-property boundary
+## Host captures
 
-The project is an unofficial, non-commercial educational fan work. Its visual language intentionally makes the subject recognizable, but it does not contain traced frames, manga scans, official logos, extracted game sprites, promotional art, or soundtrack recordings. Character names and recognizable fictional designs remain the property of their respective rights holders; original project artwork and code do not confer rights over those underlying properties.
+`tools/capture_screen.py` and `tools/capture_campaign.py` compile the real cartridge on the host. A small renderer reproduces the firmware's colour mapping (the named colours plus the 6×6×6 cube). They write `assets/gameplay.png` and `assets/campaign-scenes.png` (21 labelled scenes). Their font table is copied from PRG32 at run time.
 
-## Decode contract
-
-Palette storage is a project design decision. The inspected PRG32 `prg32_sprite_draw_frame` implementation synchronously consumes RGB565 pixels before returning; that observed behavior permits buffer reuse. `sprite_draw` accepts only generated frames up to 48x24 and performs O(width × height) integer lookups without allocation. White (`0xffff`) remains transparent. The original palette-index conversion preserved the decoded artwork; subsequent art passes intentionally change the generated pixels. The extra decode pass needs frame-time verification on each host.
-
-## Gameplay capture
-
-The native preview `assets/gameplay.png` is generated by `python3 tools/capture_screen.py` (host C compiler, Pillow, and the configured PRG32 checkout required). `PRG32_ROOT` defaults to the sibling framework checkout. The capture compiles the actual cartridge alongside PRG32's software rectangle, text, font and sprite rendering functions, extracted into a temporary header. Input, graphics locking and audio services are replaced by a deterministic input script, single-threaded no-op locks and silent audio stubs. No gameplay positions or entities are injected.
-
-`tests/capture_game.c` runs 292 update/draw ticks: START at ticks 0 and 2 enters the game, and A is held from tick 260. It asserts live first-stage gameplay, exports the 320×200 RGB565 viewport as RGB888, and the Python driver enlarges it to 960×600 using nearest-neighbor sampling. Host-band cropping and integer enlargement are the only presentation changes. This is a real game-code render, not an illustration or a QEMU/ESP32 execution claim. The capture is compiled with C99 warnings-as-errors and address/undefined-behavior sanitizers. The PNG depends on the game source, upstream renderer/font, and Pillow version; regenerate it after relevant visual changes.
-
-The README now shows `assets/qemu-gameplay.png`, captured from the actual ESP32-C3 QEMU host; see [QEMU validation](qemu.md#observed-validation). The native preview and capture script remain available independently.
-
-## Campaign visual fixtures
-
-`python3 tools/capture_campaign.py` generates `assets/campaign-scenes.png` using the actual game renderer under sanitizers. Twenty labeled fixtures explicitly select launch timings, all five playable stages, the Moon base boss, victory and all four docking screens. This differs from the input-only gameplay capture: fixture state is injected for visual QA and is not evidence of a completed playthrough. Original Double, Marine, Drill and combined sprites occupy the old docking slots, using 15232 index bytes, 28 palette bytes and the 2304-byte decode buffer. Mountain/waterfall doors, clouds, water, tunnel, lunar terrain, base towers and burning ruins use constant-memory procedural geometry.
-
-The unused `grendizer_2` pose is replaced by the generated 32×24 `solo_spazer` (192 additional index bytes). Open blue sky and separate clouds make Double's environment unambiguous; Marine uses water/bubbles, and Drill uses a dark rock cavity enclosed by ceiling/stalactites and floor. Assembly, launch, lunar forms and epilogue snapshots are included in the campaign fixture sheet.
-
-The current video and scene fixtures use DOWN+A / UP+A to select lunar robot/combined form. The former automatic form clock has been removed. The controls legend now displays these transformation chords in every combat stage. No sprite data or decode-buffer capacity changed in this revision.
+These are host renders of real game code with scenes selected by the harness. QEMU window captures are in [screenshots.md](screenshots.md).

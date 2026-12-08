@@ -205,6 +205,55 @@ def boss(kind=0, anim=0):
     return a
 
 
+def borer(anim=0):
+    """Original drill tank for the tunnel boss: twin downward augers and treads."""
+    a = blank(48, 24)
+    for side in (-1, 1):
+        def p(x, y):
+            return (23-x if side < 0 else 24+x, y)
+        # Tread pods frame the hull.
+        panel(a, [p(14, 2), p(22, 2), p(23, 12), p(13, 12)], D)
+        for y in range(3 + anim, 12, 2):
+            line(a, *p(15, y), *p(21, y), K)
+        # A drill cone points at the player; stripes alternate to spin.
+        panel(a, [p(9, 9), p(17, 9), p(13, 23)], Y)
+        for k, y in enumerate(range(11, 22, 3)):
+            line(a, *p(10 + (y - 9) // 3, y + anim), *p(16 - (y - 9) // 3, y + anim), S if (k + anim) % 2 else O)
+    panel(a, [(14, 3), (33, 3), (35, 10), (30, 15), (17, 15), (12, 10)], O)
+    line(a, 16, 5, 31, 5, Y)
+    panel(a, [(19, 6), (28, 6), (29, 10), (24, 13), (18, 10)], DB)
+    poly(a, [(21, 8), (26, 8), (24, 11)], R if anim else DR)
+    rect(a, 22, 0, 4, 3, S)
+    px(a, 23, 1, C)
+    return a
+
+
+def skull_moon(anim=0):
+    """Original lunar fortress for the finale: a skull-shaped dome with turrets."""
+    a = blank(48, 24)
+    # Outer battlements and two side turrets.
+    panel(a, [(2, 10), (45, 10), (47, 22), (0, 22)], D)
+    for x in range(3, 45, 6):
+        rect(a, x, 8, 3, 3, S)
+    for x in (4, 38):
+        panel(a, [(x, 12), (x + 6, 12), (x + 6, 20), (x, 20)], DB)
+        rect(a, x + 2, 20, 2, 3 + anim, R)
+    # The skull dome.
+    panel(a, [(13, 2), (20, 0), (28, 0), (35, 2), (37, 9), (34, 17), (14, 17), (11, 9)], LG)
+    line(a, 15, 3, 21, 1, C)
+    # Eye sockets with glowing reactor eyes.
+    for x in (16, 26):
+        panel(a, [(x, 6), (x + 6, 6), (x + 6, 10), (x + 3, 12), (x, 10)], K)
+        rect(a, x + 2, 8, 2, 2, O if anim else R)
+    poly(a, [(23, 11), (25, 11), (24, 14)], K)
+    # Teeth across the gate.
+    rect(a, 16, 15, 16, 4, K)
+    for x in range(17, 31, 3):
+        rect(a, x, 15, 2, 3, LG)
+    line(a, 12, 18, 36, 18, S)
+    return a
+
+
 def support_frame(kind):
     """Original 32x24 support craft; four old docking slots keep storage constant."""
     a = blank(32, 24)
@@ -227,38 +276,254 @@ def support_frame(kind):
     return a
 
 
+# ---------------------------------------------------------------------------
+# Hero craft as hand-authored pixel maps. Only the left half is written; the
+# right half is its mirror, so every design is symmetric by construction.
+# Designs are original drawings that follow the series' well-known traits
+# (gold horns, silver face, red chest "V", saucer-shaped Spazer, red Double,
+# blue Marine and drill-nosed Drill Spazer); nothing is traced or extracted.
+NAVY = 0x10B0; SILVER = 0xBDF7; GOLD = 0xFE60; STEEL = 0x8C71; BROWN = 0x9A66
+LEGEND = {'.': W, 'k': K, 'y': GOLD, 'Y': Y, 's': SILVER, 'g': STEEL, 'e': Y,
+          'r': R, 'd': DR, 'n': NAVY, 'b': B, 'c': C, 'w': 0xFFDF, 'o': O,
+          'l': LG, 'm': BROWN, 'D': D}
+
+
+def mirrored(rows, legend=None):
+    legend = legend or LEGEND
+    out = []
+    for row in rows:
+        full = row + row[::-1]
+        out.append([legend[ch] for ch in full])
+    return out
+
+
+GRENDIZER_LEFT = [
+    "y...........",
+    "yy..........",
+    ".yy.........",
+    "..yy...kkkkk",
+    "...yyykbnnnr",
+    "....kyynnnnr",
+    ".....kbsssss",
+    ".....ksekkss",
+    ".....kssssss",
+    "..kkkkkkssks",
+    ".knnbbbkrrrr",
+    "knbbbbbkkrrr",
+    "knbwbbkbbkrr",
+    "knbbbkbbbbkr",
+    "kgnkkbbbbbbk",
+    "kssk.kbbbbbb",
+    "kssk.kkyyyyy",
+    ".kk...kbbbkk",
+    "......kbbbk.",
+    ".....kbbwbk.",
+    ".....kbbbbk.",
+    ".....knbbbk.",
+    ".....krrrrk.",
+    ".....kkkkkk.",
+]
+
+# Second walking frame: one fist raised (asymmetric overlay on the mirror).
+def grendizer_frame(pose):
+    a = mirrored(GRENDIZER_LEFT)
+    if pose:
+        for y in range(14, 18):
+            for x in range(0, 5):
+                a[y][23 - x] = W
+        for y, row in enumerate(["kssk", "kssk", "kgnk", "knbk", "knbk"]):
+            for x, ch in enumerate(row):
+                a[8 + y][20 + x] = LEGEND[ch]
+        a[7][9] = a[7][14] = 0xFFDF            # eyes flash while attacking
+    return a
+
+
+SAUCER_LEFT = [   # 16 wide, 14 rows: the Spazer seen from behind and above
+    "..........kkkkkk",
+    "......kkkksgsgsg",
+    "...kkkssssssssss",
+    ".kknnnnnbbbbbbbb",
+    "kynnnnnnnbbbbbbb",
+    "kyyrrrrrrrrrrrrr",
+    "kyyrdrrrrrrdrrrr",
+    ".kkkgggggggggggg",
+    "...kkkgggggggggg",
+    ".....kkkkkkkkkkk",
+    "..........kcck..",
+    "..........kyyk..",
+    "...........yy...",
+    "................",
+]
+
+
+def spazer_combined():
+    a = blank(32, 24)
+    robot = grendizer_frame(0)
+    for y in range(0, 13):              # head, horns, shoulders and chest
+        for x in range(24):
+            if robot[y][x] != W:
+                a[y][x + 4] = robot[y][x]
+    for y, row in enumerate(mirrored(SAUCER_LEFT)):
+        for x, c in enumerate(row):
+            if c != W:
+                a[y + 10][x] = c
+    return a
+
+
+def spazer_solo():
+    a = blank(32, 24)
+    dome = ["............", "..........kk", "........kkcc", ".......kccwc",
+            "......kccccc", "......kcbbcc", ".....kkbbbbb"]
+    for y, row in enumerate(mirrored([("...." + r) for r in dome])):
+        for x, c in enumerate(row):
+            if c != W:
+                a[y + 3][x] = c
+    for y, row in enumerate(mirrored(SAUCER_LEFT)):
+        for x, c in enumerate(row):
+            if c != W:
+                a[y + 9][x] = c
+    return a
+
+
+DOUBLE_LEFT = [
+    "...............w",
+    "..............kw",
+    "..............ww",
+    ".............kww",
+    ".............krr",
+    "...k.........krr",
+    "..kyk.......kccr",
+    "..krk.......kccw",
+    "..krk......krrrr",
+    "..krrk....krrrrr",
+    ".krrrrkkkkrrrrrr",
+    "krrrrrrrrrrrrwrr",
+    "kwwrrrrrrrrrrwrr",
+    "kyyyyrrrrrrrrrrr",
+    ".kkkkkrrrrdrrrrr",
+    ".....krrrrdrrrrr",
+    ".....krrkkdrrrrr",
+    "....krrk..krrrrr",
+    "....kssk..kssrrr",
+    "....kyyk..kssrrr",
+    ".....yy....kyykr",
+    "...........yy...",
+    "................",
+    "................",
+]
+MARINE_LEFT = [
+    "................",
+    "..............kk",
+    ".............kbb",
+    "............kbbb",
+    "...........kbbcc",
+    "..........kbbccw",
+    ".........kbbbccc",
+    "........kbbbbbbb",
+    ".......kbbwbbbbb",
+    "......kbbbwbbbbb",
+    ".....kbbbbbwbbbb",
+    "....kbbbbbbbwbbb",
+    "...kbbbbbbbbbbbb",
+    "..knnnnnnnnnnnbb",
+    ".knnnnnnnnnnnnnb",
+    "kyyyykkknnnnnnnn",
+    ".kkkk...kbbknnnn",
+    "........kbbk.knn",
+    "........kwwk..kk",
+    "........kyyk....",
+    ".........yy.....",
+    "................",
+    "................",
+    "................",
+]
+DRILL_LEFT = [
+    "...............s",
+    "..............ks",
+    "..............gs",
+    ".............ksg",
+    ".............sgs",
+    "............kgsg",
+    "............sgss",
+    "...........kgsgs",
+    "...........kkkkk",
+    "..........kyyyyy",
+    ".........kyyyccy",
+    "...kk...kyyyyccy",
+    "..kmmk.kyyyyyyyy",
+    ".kmmmmkyyyyyyyyy",
+    "kmmmmmmyyyyymyyy",
+    "kmmmmmmmyyyymyyy",
+    "kooooommmyyymyyy",
+    ".kkkkkkmmyyyyyyy",
+    ".......kmmkyyyyy",
+    ".......kssk.kyyy",
+    ".......kyyk..kss",
+    "........yy...kyy",
+    ".............yy.",
+    "................",
+]
+
+
+def cosmo():
+    """Special Cosmo: Marine hull, Double wings and the Drill nose combined."""
+    a = mirrored(MARINE_LEFT)
+    d = mirrored(DOUBLE_LEFT)
+    for y in range(8, 21):
+        for x in list(range(0, 9)) + list(range(23, 32)):
+            if d[y][x] != W:
+                a[y][x] = d[y][x]
+    dr = mirrored(DRILL_LEFT)
+    for y in range(0, 9):
+        for x in range(32):
+            if dr[y][x] != W:
+                a[y][x] = dr[y][x]
+    return a
+
+
 assets=[]
-for i in range(2): assets.append((f'grendizer_{i}',robot_frame(variant=i&1,pose=i)))
-assets.append(('grendizer_spazer',robot_frame(spazer=True,pose=1)))
-solo = blank(32, 24)
-flight_shell(solo)
-panel(solo, [(12, 5), (19, 5), (22, 14), (9, 14)], B)
-rect(solo, 14, 7, 4, 4, C)
-assets.append(('solo_spazer', solo))
-for i, name in enumerate(('double_spazer', 'marine_spazer', 'drill_spazer', 'all_spazers')):
-    assets.append((name, support_frame(i)))
+for i in range(2): assets.append((f'grendizer_{i}', grendizer_frame(i)))
+assets.append(('grendizer_spazer', spazer_combined()))
+assets.append(('solo_spazer', spazer_solo()))
+assets.append(('double_spazer', mirrored(DOUBLE_LEFT)))
+assets.append(('marine_spazer', mirrored(MARINE_LEFT)))
+assets.append(('drill_spazer', mirrored(DRILL_LEFT)))
+assets.append(('all_spazers', cosmo()))
 for k in range(4):
     for an in range(2): assets.append((f'enemy{k}_{an}',enemy_robot(k,an)))
 for an in range(2): assets.append((f'saucer_{an}',saucer(0,an)))
 for k in range(3):
     for an in range(2): assets.append((f'boss{k}_{an}',boss(k,an)))
+for an in range(2): assets.append((f'boss3_{an}', borer(an)))
+for an in range(2): assets.append((f'boss4_{an}', skull_moon(an)))
 
 # Emit line-by-line educational comments directly, preserving the repository teaching policy.
 palette=sorted({v for _,a in assets for row in a for v in row})
 assert len(palette)<=256, 'Sprite indices must fit in one byte'
 indices={v:i for i,v in enumerate(palette)}
 h_lines=[]; c_lines=[]
-def hed(s): h_lines.extend([f'// EDUCATIONAL: This generated declaration supports compact RGB565 sprite rendering.',s])
-def ced(s): c_lines.extend([f'// EDUCATIONAL: Generated palette/index data from tools/generate_assets.py reconstructs RGB565 pixels.',s])
+def hed(s, why='This generated declaration supports compact palette-indexed sprite rendering.'):
+    h_lines.extend([f'// EDUCATIONAL: {why}', s])
+def ced(s, why='Generated palette/index data from tools/generate_assets.py reconstructs RGB565 pixels.'):
+    c_lines.extend([f'// EDUCATIONAL: {why}', s])
 hed('#pragma once'); hed('#include <stdint.h>'); ced('#include "sprites.h"')
-hed(f'extern const uint16_t sprite_palette[{len(palette)}];')
-ced(f'const uint16_t sprite_palette[{len(palette)}]={{'+','.join(f'0x{v:04x}' for v in palette)+'};')
+hed(f'extern const uint16_t sprite_palette[{len(palette)}];', 'RGB565 colours indexed by every atlas byte; white (0xffff) is the transparent key.')
+offset=0
 for name,a in assets:
-    h=len(a); w=len(a[0]); flat=[v for row in a for v in row]
-    hed(f'extern const uint8_t {name}[{w*h}];')
-    ced(f'const uint8_t {name}[{w*h}]={{')
-    for i in range(0,len(flat),16): ced(' '+','.join(str(indices[x]) for x in flat[i:i+16])+',')
-    ced('};')
+    h=len(a); w=len(a[0])
+    hed(f'#define SPR_{name.upper()} {offset}u', f'Atlas offset of {name}: integers, not pointers, so the portable cartridge needs no relocations.')
+    hed(f'#define SPR_{name.upper()}_W {w}', f'{name} width in pixels.')
+    hed(f'#define SPR_{name.upper()}_H {h}', f'{name} height in pixels.')
+    offset+=w*h
+hed(f'#define SPRITE_ATLAS_BYTES {offset}u', 'Total size of the palette-index atlas.')
+hed('extern const uint8_t sprite_atlas[SPRITE_ATLAS_BYTES];', 'All frames concatenated row-major, one palette index per pixel.')
+ced(f'const uint16_t sprite_palette[{len(palette)}]={{'+','.join(f'0x{v:04x}' for v in palette)+'};', 'Generated RGB565 palette shared by all frames.')
+ced('const uint8_t sprite_atlas[SPRITE_ATLAS_BYTES]={', 'Open the concatenated frame atlas; each SPR_* offset marks a frame start.')
+for name,a in assets:
+    w=len(a[0]); flat=[v for row in a for v in row]
+    for i in range(0,len(flat),w):
+        ced(' '+','.join(str(indices[x]) for x in flat[i:i+w])+',', f'{name} row {i//w}: generated palette indices (see tools/generate_assets.py).')
+ced('};', 'Close the atlas initializer.')
 Path('src/sprites.h').write_text('\n'.join(h_lines)+'\n'); Path('src/sprites.c').write_text('\n'.join(c_lines)+'\n')
 
 # Sprite-sheet preview with labels; not included in the runtime cartridge.
@@ -284,7 +549,7 @@ icon=Image.new('RGB',(128,128),(3,8,24))
 di=ImageDraw.Draw(icon)
 di.ellipse((7,7,120,120),fill=(12,27,48),outline=(45,99,125),width=2)
 di.line((8,118,118,8),fill=(27,57,78),width=2)
-paste_sprite(icon,robot_frame(pose=1),4,4,5)
+paste_sprite(icon,grendizer_frame(0),4,4,5)
 icon.save('store/icon.png')
 
 splash=Image.new('RGB',(320,200),(2,5,18)); ds=ImageDraw.Draw(splash)
@@ -296,7 +561,7 @@ lettering=Image.new('RGBA',(110,14),(0,0,0,0))
 ImageDraw.Draw(lettering).text((0,0),'VEGA ASSAULT',fill=(255,210,85,255))
 splash.paste(lettering.resize((220,28),Image.Resampling.NEAREST),(77,12),lettering.resize((220,28),Image.Resampling.NEAREST))
 ds.text((78,43),'ORIGINAL PIXEL ART / PRG32',fill=(133,183,207))
-paste_sprite(splash,robot_frame(spazer=True,pose=1),16,61,4)
+paste_sprite(splash,spazer_combined(),16,61,4)
 paste_sprite(splash,boss(0),191,66,2)
 paste_sprite(splash,enemy_robot(1),210,132,2)
 paste_sprite(splash,saucer(anim=1),267,131,2)

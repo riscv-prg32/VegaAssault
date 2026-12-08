@@ -1,163 +1,169 @@
 # Vega Assault
 
-An unofficial, non-commercial, educational PRG32 C fan-game inspired by the world of Go Nagai's *UFO Robot Grendizer*. The cartridge combines an arcade-style finite-state machine, animated RGB565 sprites, Grendizer/Spazer transformations, Screw Crusher, Double Harken and Space Thunder, multiple enemy families, five terrain stages, boss-specific patterns, and an original stereo chiptune/SFX system.
+An unofficial, non-commercial, educational PRG32 C fan game inspired by Go Nagai's *UFO Robot Grendizer* (*Goldrake* in Italy). Duke Fleed flies Grendizer from the Space Science Lab against King Vega's saucer fleets through five missions: Earth, sky, sea, an underground tunnel and the Skull Moon base. Koji, Hikaru and Maria join in the Double, Marine and Drill Spazers. Up to four consoles can play together in **network co-op**.
 
 This game is fan made with no business target, just a tribute.
 
-All code, pixel art, waveforms, SFX, and musical patterns supplied by this repository are original project material. No anime frames, manga scans, production logos, commercial-game sprites, soundtrack recordings, or note-for-note transcriptions are included. Third-party names, characters, designs, and trademarks remain the property of their respective rights holders.
+All code, pixel art, synthesized instruments, music and sound effects in this repository are original project material. No anime frames, manga scans, logos, commercial-game sprites, recordings or note-for-note transcriptions are included. Third-party names, characters and trademarks remain the property of their rights holders.
 
-![Vega Assault gameplay: refined sprites during a first-stage enemy wave](assets/qemu-gameplay.png)
+![Vega Assault on the PRG32 ESP32-C3 QEMU host: Grendizer against a Vega saucer formation over the Space Science Lab](assets/qemu-gameplay.png)
 
-*Actual ESP32-C3 QEMU gameplay capture, including the host display bands, enlarged 2× without smoothing. See [QEMU validation](docs/qemu.md#sprite-refinement-smoke-test-2026-09-02) and the [reproducible native capture](docs/graphics.md#gameplay-capture).*
+*Captured from the PRG32 QEMU host window on 2026-12-08 (2× display scale, host bands included). More captures are in the [screenshot gallery](docs/screenshots.md).*
 
-The refined sprites use inked silhouettes, shaded armor, articulated limbs and distinct boss profiles, with original geometry inspired by classic mecha drawing conventions. The 24-frame set occupies 15,260 bytes of sprite indices and palette data, including the new standalone Spazer. See the [sprite sheet](assets/sprite-sheet.png) and [graphics pipeline](docs/graphics.md).
+**[Watch the 60-second preview (video and sound recorded from QEMU)](assets/preview.mp4)** · [how it was recorded](docs/demo.md)
 
-More actual gamefield captures—combat, pause and resume—are in the [screenshot gallery](docs/screenshots.md). The refreshed [Store icon](store/icon.png) and [splash artwork](store/splash.png) are retained in the 1.5.0 bundle.
+## What is new in 2.0
 
-[Watch the 30-second gameplay demo with stereo soundtrack](docs/media/vega-assault-demo.mp4) · [Capture details and reproduction](docs/demo.md).
-
-The demo shows launch, all environments, Special Cosmo, lunar forms and the animated ending using the native renderer with one continuous software-rendered stereo soundtrack. It contains no sound effects.
-
-## Educational purpose
-
-The repository is intentionally written as a teaching artifact. Every nonblank C source line is accompanied by an `EDUCATIONAL` comment. The implementation emphasizes explicit finite-state machines, static arrays, deterministic integer logic, the PRG32 ABI, RGB565 graphics, compact audio sequencing, reproducible asset generation, and a hard cartridge-size budget. See [docs/educational_design.md](docs/educational_design.md).
-
-The original soundtrack uses a dramatic minor-key opening, vocal-like repeated calls, sustained brass answers, galloping accompaniment and centered bass pickups. Unequal note lengths and baked-in instrumental attacks bring a stronger heroic opening-theme feel through newly authored melodies and synthesized waveforms. Moderate stereo separation preserves both parts in each speaker. Run `python3 tools/preview_music.py` for stereo/mono listening previews of the three reused musical themes. See [audio design and validation](docs/audio.md). This revision passed an ESP32-C3 QEMU mono-audio smoke test; physical ESP32-C6 and hardware stereo listening remain unverified.
-
-## Expanded campaign
-
-Starting a run plays an animated mountain/waterfall secret-base takeoff. Earth Defense is followed by Double Spazer in open sky, Marine Spazer underwater, and Drill Spazer in a rocky underground tunnel. The three support craft then assemble into **Special Cosmo** and launch to the Moon.
-
-In every combat stage, DOWN+A detaches Grendizer into Robot form and UP+A recombines with the stage’s Spazer. Combined flight is faster; Robot weapons deal twice the damage. The detached Spazer follows and fires as an invulnerable NPC. The Moon additionally retains Double, Marine and Drill as three independent escorts. Destroying Vega's Moon base triggers an animated destruction-and-flight-home epilogue before victory.
-
-[View the rendered campaign scenes](assets/campaign-scenes.png). These are native renderer fixtures for visual inspection, not a recorded playthrough. Generate them with `python3 tools/capture_campaign.py`. The [30-second video](docs/media/vega-assault-demo.mp4) is a scripted campaign montage with selected scenes, protected combat and accelerated cinematic timing and scripted manual transformations. Its soundtrack is one uninterrupted performance, independent of scene cuts.
+- **Gameplay**:
+  - Saucer formations fly in, hold position and peel off into diving attacks.
+  - Every boss has its own movement and attack pattern and becomes enraged below half health.
+  - E/P/S capsules restore energy, widen the Screw Crusher spread and raise a shield.
+  - Extra lives, screen shake, explosions and hit flashes.
+  - A saved high score.
+- **Controls**: transformation now responds to a fresh A press while UP or DOWN is held. Holding A to fire no longer blocks vertical movement.
+- **Lore**:
+  - An attract mode with a typewriter prologue: Planet Fleed, King Vega and the Skull Moon base.
+  - An autopilot demo through all five stages, a help page and a scores page.
+  - Mission briefings name the pilots, and the bosses are named: Blacky's Sky Beast, Gandal's Borer and the Skull Moon base.
+- **Graphics**: Grendizer and the Spazers are redrawn as hand-authored mirrored pixel maps. They show the gold horns, silver face and red chest V, and the Double, Marine and Drill Spazers have recognizable silhouettes. There are five procedural parallax backgrounds and two new bosses.
+- **Music**: an original four-channel ProTracker-style module (lead, harmony, bass, drums) plays on PRG32's MOD player. It holds eight songs: title, two stage themes, boss, Moon, fanfare, victory and game over. Nine new stereo-panned sound effects play on the SFX bus.
+- **Multiplayer**: NET CO-OP uses the PRG32 multiplayer service. Remote players appear as wingmen (KOJI, HIKARU, MARIA) and their shots are mirrored on every console.
+- **Store**: version 2.0.0 bundle with icon, splash and the 60-second QEMU preview.
 
 ## Controls
 
-- D-pad: move in four directions
-- A: Screw Crusher
-- B: Double Harken
-- A+B: Space Thunder (costs energy)
-- DOWN+A: detach into Robot (slower, double weapon damage)
-- UP+A: recombine with Spazer (faster, baseline weapon damage)
-- START: start / pause / resume
+| Input | Action |
+| --- | --- |
+| D-pad | Move in four directions |
+| A | Screw Crusher (wider with Power capsules) |
+| B | Double Harken |
+| A+B | Space Thunder (costs 3 energy) |
+| DOWN + fresh A | Robot form: slower, double weapon damage |
+| UP + fresh A | Combine with the stage's Spazer: faster flight |
+| START | Start, pause and resume |
+| UP/DOWN on the title | Choose 1 PLAYER or NET CO-OP |
 
-## Prerequisites
+The co-op lobby shows linked consoles. START launches; B leaves the room. Without a network the lobby still opens and START plays solo.
 
-PRG32 currently uses ESP-IDF 5.4 or newer. The physical host is ESP32-C6; desktop QEMU uses Espressif's ESP32-C3 RISC-V graphics path. Clone PRG32 first and verify the environment:
+## Educational purpose
 
-```sh
-git clone https://github.com/riscv-prg32/PRG32
-cd PRG32
-python3 -m prg32 doctor
-```
+The repository is a teaching artifact. Every nonblank C line has an adjacent `// EDUCATIONAL:` comment, enforced by `tools/check_educational_comments.py`. The code favours explicit finite-state machines, fixed arrays, deterministic integer logic and the portable PRG32 ABI. See [docs/educational_design.md](docs/educational_design.md).
 
-On Linux/macOS, install ESP-IDF for `esp32c3,esp32c6`; for QEMU also install Espressif `qemu-riscv32`. Windows users should use the ESP-IDF PowerShell/Command Prompt configured by Espressif.
+## Build
 
-## Step-by-step: compile the cartridge
-
-From this repository:
-
-```sh
-PRG32_ROOT=/absolute/path/to/PRG32 ./build.sh
-```
-
-The default builds the ESP32-C6 cartridge at
-`build/grendizer-vega-assault-86.prg32`. Build the QEMU variant separately with
-`PRG32_ARCHITECTURE=qemu PRG32_ROOT=/absolute/path/to/PRG32 ./build.sh`; its
-default output is `build/grendizer-vega-assault-86-qemu.prg32`.
-
-The audio packer rejects invalid sample loops, instrument references, pan values, unknown commands and overflowing event fields instead of silently changing the sound data. The script checks educational comments, compiles C99 with `-Wall -Wextra -Werror`, repacks audio, invokes the PRG32 portable cartridge builder, and rejects any final package larger than **131072 bytes**. Export the ESP-IDF toolchain first so `riscv32-esp-elf-gcc` is on PATH. Initialize the toolchain with `source /path/to/esp-idf/export.sh` and set `PRG32_ROOT=/path/to/PRG32`, replacing both placeholders with your installation paths. Sprite changes require `python3 tools/generate_assets.py` (Pillow required) before building. The script can be invoked from another directory; relative `OUT` paths are resolved against this repository, and absolute paths are supported. The cartridge exports `grendizer_c_init`, `grendizer_c_update`, and `grendizer_c_draw`.
-
-## Step-by-step: run on QEMU
-
-1. Export your ESP-IDF environment.
-2. Install Espressif QEMU (`python "$IDF_PATH/tools/idf_tools.py" install qemu-riscv32` when needed), source ESP-IDF `export.sh` again, then run `python3 tools/check_qemu.py` from this repository. Generic QEMU may have the same executable name but lack the required `esp32c3` machine.
-3. Build the PRG32 QEMU host:
-   ```sh
-   cd /path/to/PRG32
-   python3 -m prg32 qemu build
-   ```
-4. Build the QEMU variant with `PRG32_ARCHITECTURE=qemu PRG32_ROOT=/path/to/PRG32 ./build.sh`.
-5. Stage the resulting `.prg32` into QEMU flash:
-   ```sh
-   cd /path/to/PRG32
-   python3 -m prg32 qemu upload /path/to/this-project/build/grendizer-vega-assault-86-qemu.prg32
-   ```
-6. Launch:
-   ```sh
-   python3 -m prg32 qemu run
-   ```
-7. Keep the terminal focused for input. Use arrows/WASD for direction, J/Z for A, and K/X for B.
-
-Detailed rationale and troubleshooting context are in [docs/qemu.md](docs/qemu.md).
-
-## Step-by-step: run on a real ESP32-C6
-
-1. Install/export ESP-IDF with ESP32-C6 support.
-2. Build and flash the resident PRG32 firmware to the ESP32-C6 using the upstream PRG32 hardware instructions (or its PlatformIO physical-board environment).
-3. Build this game with `PRG32_ROOT=... ./build.sh`.
-4. Connect to the running PRG32 host and determine its URL. A common setup/AP URL is `http://192.168.4.1`.
-5. Upload the cartridge:
-   ```sh
-   cd /path/to/PRG32
-   python3 -m prg32 esp32c6 upload /path/to/this-project/build/grendizer-vega-assault-86.prg32 --url http://192.168.4.1
-   ```
-6. To use a different slot, append `--slot cart1` (or another available slot).
-7. Run the cartridge from PRG32 setup or select it as the default cartridge.
-8. Validate physical buttons, display, audio, and all stages.
-
-See [docs/esp32c6.md](docs/esp32c6.md) for the laboratory-oriented procedure.
-
-## Publish on CartridgeStore
-
-The repository contains Store artwork, a manifest template, a bundle builder, and a publication guide. After building and testing a genuine cartridge:
+Requirements:
+- ESP-IDF 5.4 or newer with the `riscv32-esp-elf` toolchain. `build.sh` finds it under `~/.espressif` if `export.sh` was not sourced.
+- Python 3 with Pillow.
+- A sibling PRG32 checkout, or `PRG32_ROOT` set to one.
 
 ```sh
-./publish-store.sh
+./build.sh                               # ESP32-C6 package: build/grendizer-vega-assault-86.prg32
+PRG32_ARCHITECTURE=qemu ./build.sh       # QEMU package: build/grendizer-vega-assault-86-qemu.prg32
 ```
 
-The helper takes its default version from `store/manifest.template.json` (currently 1.5.0); `VERSION=...` overrides it. It uses the configured PRG32 tools to validate cartridge structure and ABI/memory requirements before creating a reproducible archive. Inspect `dist/`, then upload the generated ZIP to your CartridgeStore instance:
+`build.sh` runs these steps in order:
+1. Regenerates the sprites, music module and sound effects (`SKIP_GENERATE=1` skips this).
+2. Checks the educational comments.
+3. Compiles C99 with `-Wall -Wextra -Werror`.
+4. Checks the RV32 object for absolute `R_RISCV_32` relocations.
+5. Packs the AUD0 sample block.
+6. Builds a portable cartridge with `--multiplayer` and the required features `audio_mod`, `audio_buses`, `audio_voices` and `saves`.
+7. Rejects any package larger than **131072 bytes**.
+
+The current package is **98,360 bytes** (see [SIZE_BUDGET.md](SIZE_BUDGET.md)).
+
+## Run on QEMU
+
+```sh
+cd ../PRG32 && python3 -m prg32 qemu build          # once
+python3 -m prg32 qemu upload ../VegaAssault/build/grendizer-vega-assault-86-qemu.prg32
+python3 -m prg32 qemu run
+```
+
+The current PRG32 firmware opens its setup menu at boot. Choose RUN CARTRIDGE, or press B to autoload the cartridge in slot 0.
+
+QEMU keys:
+- Arrows or WASD: D-pad.
+- Z or H: A.
+- X or J: B.
+- Enter or Space: START.
+
+Details: [docs/qemu.md](docs/qemu.md).
+
+## Run on hardware
+
+Portable cartridges built for `esp32c6` run unchanged on the ESP32-C6 and on the ESP32-P4 DEV-KIT. Over USB:
+
+```sh
+cd ../PRG32
+python3 -m prg32 esp32c6 upload ../VegaAssault/build/grendizer-vega-assault-86.prg32 --command run
+python3 -m prg32 esp32p4 upload ../VegaAssault/build/grendizer-vega-assault-86.prg32 --port /dev/cu.usbmodemXXXX --command run
+```
+
+Over Wi-Fi, use `--url http://<board-ip>`. On 2026-12-08 the cartridge loaded and ran on an ESP32-P4 (firmware v1.9.0) without faults. See [docs/esp32c6.md](docs/esp32c6.md) for that record and for what still needs a person in front of the screen.
+
+## Tests
+
+```sh
+sh tools/test_game.sh                                       # C99 + ASan/UBSan gameplay regressions
+python3 -m unittest discover -s tests -p 'test_*.py'        # audio packer and Store bundle
+python3 tools/capture_screen.py && python3 tools/capture_campaign.py   # host-rendered stills
+```
+
+The gameplay tests cover the following:
+- Music selection and the MOD pad pattern.
+- Pause, controls and transformation edges.
+- Weapons, capsules and enemy formations.
+- All stage, boss and Cosmo transitions.
+- The attract demo.
+- Multiplayer join, publish, mirrored shots and leave.
+- The save round trip.
+- Drawing every state.
+
+See [docs/testing.md](docs/testing.md).
+
+## Preview video
+
+`python3 tools/capture_preview.py` records `assets/preview.mp4` from a real QEMU run:
+- **Video**: the macOS window capture of QEMU's SDL display.
+- **Audio**: the firmware's PCM stream.
+- **Encoding**: 960×600 H.264, 48 kHz AAC at 192 kbit/s.
+
+The only post-processing is a crop, a nearest-neighbour scale, resampling and one linear gain. See [docs/demo.md](docs/demo.md).
+
+## Publish on the Cartridge Store
+
+```sh
+./publish-store.sh     # dist/grendizer-vega-assault-86-store-2.0.0.zip + .sha256
+```
+
+The bundle contains `manifest.json` (version 2.0.0), `icon.png`, `splash.png`, `preview.mp4`, and the ESP32-C6 and QEMU cartridges. Upload it with:
 
 ```sh
 curl -X POST https://YOUR-STORE/api/publish/bundle \
   -H "Authorization: Bearer $PRG32_STORE_TOKEN" \
-  -F bundle=@dist/grendizer-vega-assault-86-store-1.5.0.zip
+  -F bundle=@dist/grendizer-vega-assault-86-store-2.0.0.zip
 ```
 
-Uploads enter the Store editor-review queue. Full instructions, architecture labeling rules, and release checks are in [docs/cartridge_store.md](docs/cartridge_store.md) and [STORE_PUBLISHING.md](STORE_PUBLISHING.md).
+See [STORE_PUBLISHING.md](STORE_PUBLISHING.md) and [docs/cartridge_store.md](docs/cartridge_store.md).
 
 ## Repository map
 
 ```text
-src/                    line-by-line-commented C cartridge source
-assets/                 generated sprite preview
-audio/                  original compact waveform/SFX sources
-build/                   packed audio block / generated build material
-store/                   CartridgeStore manifest template and artwork
-tools/                   reproducible sprite/audio/store tooling
-docs/                    academic documentation set
-AGENTS.md                contributor/agent invariants
-build.sh                 cartridge build + 128 KiB gate
-publish-store.sh         Store release-bundle helper
-SIZE_BUDGET.md           storage budget
-CHANGELOG.md              release history
-LICENSE                   license for original project material
+src/game.c               the cartridge (line-by-line commented)
+src/sprites.[ch]         generated sprite atlas (tools/generate_assets.py)
+src/soundtrack.[ch]      generated MOD module (tools/compose_music.py)
+audio/                   generated SFX samples and AUD0 description (tools/generate_sfx.py)
+assets/                  sprite sheet, captures, preview.mp4
+store/                   Store manifest template, icon, splash
+tests/                   host regression tests and PRG32 mocks
+tools/                   generators, checks, capture and Store tooling
+docs/                    laboratory documentation
 ```
 
 ## Documentation
 
-Start with [docs/index.md](docs/index.md). The documentation covers architecture, pedagogy, game design, graphics, audio, QEMU, ESP32-C6, testing, performance, reproducibility, CartridgeStore publication, and IP/ethics.
-
-## Local verification
-
-Run `sh tools/test_game.sh` for C99 gameplay regression tests with address and undefined-behavior sanitizers. The tests use the sibling PRG32 headers (or `PRG32_ROOT`) and mock portable input, graphics, and audio calls. They cover pause, terminal transitions, controls, weapons, all stage/boss transitions, deterministic restart, and enemy movement/firing fixes. Weapons require enough free slots for the entire attack before spending energy or starting cooldowns, and waves include all five enemy families. After building, run `python3 -m unittest discover -s tests -p 'test_*.py'` for audio validation and Store packaging regressions. See [docs/testing.md](docs/testing.md) for what still requires QEMU and hardware.
-
-Sprites are stored as one-byte palette indices and expanded into a fixed RGB565 buffer before drawing. This preserves the artwork and fits the portable builder's separate **32768-byte executable RAM limit**. The measured package is **30412 bytes**, with **31844 bytes** of code/data/BSS; see [SIZE_BUDGET.md](SIZE_BUDGET.md).
-
-## Cartridge-size rule
-
-The final `.prg32` package must fit a PRG32 128 KiB slot: **<= 131072 bytes**. The build gate is authoritative; ZIP size and host-object size are not substitutes for measuring the final cartridge.
+Start at [docs/index.md](docs/index.md). [CHANGELOG.md](CHANGELOG.md) lists release history.
 
 ## License and attribution
 
